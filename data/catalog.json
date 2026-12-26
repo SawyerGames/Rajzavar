@@ -1,0 +1,182 @@
+[
+  {
+    "id": "L1-01",
+    "level": 1,
+    "title": "Alma",
+    "size": 480
+  },
+  {
+    "id": "L1-02",
+    "level": 1,
+    "title": "Virág",
+    "size": 480
+  },
+  {
+    "id": "L1-03",
+    "level": 1,
+    "title": "Bögre",
+    "size": 480
+  },
+  {
+    "id": "L1-04",
+    "level": 1,
+    "title": "Papírsárkány",
+    "size": 480
+  },
+  {
+    "id": "L1-05",
+    "level": 1,
+    "title": "Ház",
+    "size": 480
+  },
+  {
+    "id": "L1-06",
+    "level": 1,
+    "title": "Rakéta",
+    "size": 480
+  },
+  {
+    "id": "L2-01",
+    "level": 2,
+    "title": "Hal",
+    "size": 480
+  },
+  {
+    "id": "L2-02",
+    "level": 2,
+    "title": "Macska",
+    "size": 480
+  },
+  {
+    "id": "L2-03",
+    "level": 2,
+    "title": "Bagoly",
+    "size": 480
+  },
+  {
+    "id": "L2-04",
+    "level": 2,
+    "title": "Vitorlás",
+    "size": 480
+  },
+  {
+    "id": "L2-05",
+    "level": 2,
+    "title": "Robot",
+    "size": 480
+  },
+  {
+    "id": "L2-06",
+    "level": 2,
+    "title": "Virág",
+    "size": 480
+  },
+  {
+    "id": "L3-01",
+    "level": 3,
+    "title": "Robot",
+    "size": 480
+  },
+  {
+    "id": "L3-02",
+    "level": 3,
+    "title": "Rakéta",
+    "size": 480
+  },
+  {
+    "id": "L3-03",
+    "level": 3,
+    "title": "Portré",
+    "size": 480
+  },
+  {
+    "id": "L3-04",
+    "level": 3,
+    "title": "Ház",
+    "size": 480
+  },
+  {
+    "id": "L3-05",
+    "level": 3,
+    "title": "Bagoly",
+    "size": 480
+  },
+  {
+    "id": "L3-06",
+    "level": 3,
+    "title": "Hal",
+    "size": 480
+  },
+  {
+    "id": "L4-01",
+    "level": 4,
+    "title": "Portré",
+    "size": 480
+  },
+  {
+    "id": "L4-02",
+    "level": 4,
+    "title": "Kastély",
+    "size": 480
+  },
+  {
+    "id": "L4-03",
+    "level": 4,
+    "title": "Hegyvidék",
+    "size": 480
+  },
+  {
+    "id": "L4-04",
+    "level": 4,
+    "title": "Macska",
+    "size": 480
+  },
+  {
+    "id": "L4-05",
+    "level": 4,
+    "title": "Vitorlás",
+    "size": 480
+  },
+  {
+    "id": "L4-06",
+    "level": 4,
+    "title": "Ház",
+    "size": 480
+  },
+  {
+    "id": "L5-01",
+    "level": 5,
+    "title": "Kastély",
+    "size": 480
+  },
+  {
+    "id": "L5-02",
+    "level": 5,
+    "title": "Portré",
+    "size": 480
+  },
+  {
+    "id": "L5-03",
+    "level": 5,
+    "title": "Hegyvidék",
+    "size": 480
+  },
+  {
+    "id": "L5-04",
+    "level": 5,
+    "title": "Bagoly",
+    "size": 480
+  },
+  {
+    "id": "L5-05",
+    "level": 5,
+    "title": "Robot",
+    "size": 480
+  },
+  {
+    "id": "L5-06",
+    "level": 5,
+    "title": "Vitorlás",
+    "size": 480
+  }
+]

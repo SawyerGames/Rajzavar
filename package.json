@@ -1,0 +1,9 @@
+{
+  "name": "sawyergames-festomuhely",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kooperatív, papírra rajzolós PWA partijáték – SawyerGames",
+  "type": "module",
+  "scripts": {"start": "node src/server.js", "test": "node --test", "check": "node --check public/app.js && node --check public/scanner.js && node --check src/server.js"},
+  "engines": {"node": ">=22"}
+}
