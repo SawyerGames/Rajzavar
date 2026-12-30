@@ -1,24 +1,20 @@
-/* Four-corner paper scan: perspective correction, optional white-paper normalization.
+/* Four-corner paper scan: proportional polygon crop, optional white-paper normalization.
    No drawing reconstruction, generative enhancement, or automatic re-positioning. */
 (function(){
- function homography(p){
-  const coords=[[0,0],[1,0],[1,1],[0,1]], A=[];
-  for(let i=0;i<4;i++){const [u,v]=coords[i],{x,y}=p[i];A.push([u,v,1,0,0,0,-x*u,-x*v,x]);A.push([0,0,0,u,v,1,-y*u,-y*v,y]);}
-  for(let i=0;i<8;i++){let b=i;for(let j=i+1;j<8;j++)if(Math.abs(A[j][i])>Math.abs(A[b][i]))b=j;[A[i],A[b]]=[A[b],A[i]];let d=A[i][i];if(Math.abs(d)<1e-10)throw Error('corners');for(let j=i;j<9;j++)A[i][j]/=d;for(let k=0;k<8;k++)if(k!==i){let f=A[k][i];for(let j=i;j<9;j++)A[k][j]-=f*A[i][j];}}
-  return A.map(x=>x[8]);
- }
  function valid(p){let sign=0;for(let i=0;i<4;i++){let a=p[i],b=p[(i+1)%4],c=p[(i+2)%4],d=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);if(Math.abs(d)<.005)return false;if(sign&&sign!==Math.sign(d))return false;sign=Math.sign(d);}return sign>0}
  function scan(source,p,w,h,normalize){
   if(!valid(p))throw Error('corners');
-  const ctx=source.getContext('2d',{willReadFrequently:true}),src=ctx.getImageData(0,0,source.width,source.height).data, sw=source.width,sh=source.height;
-  const H=homography(p),out=document.createElement('canvas');out.width=w;out.height=h;
-  const c=out.getContext('2d'),im=c.createImageData(w,h),a=im.data,hist=new Uint32Array(256);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const u=(x+.5)/w,v=(y+.5)/h,z=H[6]*u+H[7]*v+1;
-   let sx=Math.max(0,Math.min(sw-1,((H[0]*u+H[1]*v+H[2])/z)*(sw-1))),sy=Math.max(0,Math.min(sh-1,((H[3]*u+H[4]*v+H[5])/z)*(sh-1)));
-   const x0=Math.floor(sx),y0=Math.floor(sy),x1=Math.min(sw-1,x0+1),y1=Math.min(sh-1,y0+1),fx=sx-x0,fy=sy-y0, o=(y*w+x)*4;
-   for(let q=0;q<3;q++){let t=src[(y0*sw+x0)*4+q]*(1-fx)+src[(y0*sw+x1)*4+q]*fx,b=src[(y1*sw+x0)*4+q]*(1-fx)+src[(y1*sw+x1)*4+q]*fx;a[o+q]=Math.round(t*(1-fy)+b*fy);}a[o+3]=255;hist[Math.min(a[o],a[o+1],a[o+2])]++;
-  }
+  const sw=source.width,sh=source.height,points=p.map(({x,y})=>({x:x*sw,y:y*sh}));
+  const x0=Math.min(...points.map(v=>v.x)),x1=Math.max(...points.map(v=>v.x)),y0=Math.min(...points.map(v=>v.y)),y1=Math.max(...points.map(v=>v.y));
+  // Clip in source coordinates, then scale both axes by the SAME factor.
+  // Never warp a quadrilateral into a rectangle.
+  const scale=Math.min(w/(x1-x0),h/(y1-y0)),dx=(w-(x1-x0)*scale)/2,dy=(h-(y1-y0)*scale)/2;
+  const out=document.createElement('canvas');out.width=w;out.height=h;
+  const c=out.getContext('2d',{willReadFrequently:true});c.fillStyle='#fff';c.fillRect(0,0,w,h);
+  c.save();c.translate(dx-x0*scale,dy-y0*scale);c.scale(scale,scale);c.beginPath();
+  points.forEach((v,i)=>i?c.lineTo(v.x,v.y):c.moveTo(v.x,v.y));c.closePath();c.clip();c.drawImage(source,0,0);c.restore();
+  const im=c.getImageData(0,0,w,h),a=im.data,hist=new Uint32Array(256);
+  if(normalize)for(let i=0;i<a.length;i+=4)hist[Math.min(a[i],a[i+1],a[i+2])]++;
   if(normalize){let count=0,white=255;for(let i=255;i>=0;i--){count+=hist[i];if(count>=w*h*.12){white=Math.max(145,i);break;}}white=Math.min(250,white);const factor=255/white;for(let i=0;i<a.length;i+=4){for(let q=0;q<3;q++)a[i+q]=Math.min(255,Math.round(a[i+q]*factor));if(Math.min(a[i],a[i+1],a[i+2])>247)a[i]=a[i+1]=a[i+2]=255;}}
   c.putImageData(im,0,0);return out;
  }

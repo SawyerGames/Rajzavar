@@ -35,6 +35,22 @@ function score(ref,draw){
  // A forgiving curve for quick, imperfect pencil drawings; blank pages remain 1.
  return Math.max(1,Math.min(100,Math.round(1+99*Math.pow(similarity,.52))));
 }
+// Keep the familiar forgiving shape score, but include a modest actual
+// color match for the final painting. Hue is measured only on chromatic pixels.
+function colorProfile(im){
+ const hue=new Float64Array(12);let amount=0;
+ for(let i=0;i<im.rgb.length;i+=3){const r=im.rgb[i]/255,g=im.rgb[i+1]/255,b=im.rgb[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;if(d<.08||max<.1)continue;let h=max===r?(g-b)/d:max===g?2+(b-r)/d:4+(r-g)/d;h=(h+6)%6*2;const bin=Math.floor(h),f=h-bin;hue[bin]+=d*(1-f);hue[(bin+1)%12]+=d*f;amount+=d;}
+ return {hue,amount:amount/(im.w*im.h)};
+}
+function scorePainted(ref,draw){
+ const shape=score(ref,draw);if(shape===1||ref.rgb.equals(draw.rgb))return shape;
+ const a=colorProfile(ref),b=colorProfile(draw);if(a.amount<.012)return shape;
+ const aa=a.hue.reduce((s,v)=>s+v,0)||1,bb=b.hue.reduce((s,v)=>s+v,0)||1;
+ let match=0;for(let i=0;i<12;i++)match+=Math.min(a.hue[i]/aa,b.hue[i]/bb);
+ const coverage=Math.min(1,b.amount/(a.amount*.65));
+ const color=100*Math.sqrt(match*coverage);
+ return Math.max(1,Math.min(100,Math.round(shape*.85+color*.15)));
+}
 function makeLayouts(w,h,n){
  const recurse=(x,y,w,h,n)=>{
   if(n===1)return [[{x,y,w,h}]];
@@ -63,4 +79,4 @@ function round(stage,n){if(stage===1){const x=pick(catalog.solo),im=unpack(x);re
  if(stage===2){const choices=portraitCandidates(n),qualified=choices.filter(x=>x.balance>=.55),{p,parts}=pick(qualified.length>=8?qualified:choices.slice(0,8));const original=unpack(p);return {original,parts:shuffle(parts.map(r=>({...r,ref:crop(original,r.x,r.y,r.w,r.h)})))};}
  const x=pick(catalog.scenes.filter(s=>s.n===n));return {original:unpack(x.original),bg:unpack(x.bg),parts:shuffle(x.parts.map(p=>({x:p.x,y:p.y,hu:p.hu,en:p.en,ref:unpack(p)})))};
 }
-module.exports={W,H,white,crop,place,copy,png,score,round,makeLayouts,portraitCandidates};
+module.exports={W,H,white,crop,place,copy,png,score,scorePainted,round,makeLayouts,portraitCandidates};

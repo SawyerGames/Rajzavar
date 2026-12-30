@@ -19,7 +19,7 @@ function createApp(options={}){const game=new Game(options),server=http.createSe
  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Permissions-Policy','camera=(self), microphone=()');
  try{
  const u=new URL(req.url,'http://localhost'),p=u.pathname;
- if(p==='/healthz')return json(res,200,{ok:true,version:'2.1.0'});
+ if(p==='/healthz')return json(res,200,{ok:true,version:'2.2.0'});
  if(p==='/api/rooms'&&req.method==='POST')return json(res,201,game.create(await read(req,4096)));
  const m=/^\/api\/rooms\/(\d{4})\/(join|state|action|settings|reference|submit|paint-start|paint-data|paint-update|image)(?:\/(\d)\/([a-z0-9-]+))?$/.exec(p);
  if(m){let [,code,op,stage,key]=m;
@@ -39,5 +39,5 @@ function createApp(options={}){const game=new Game(options),server=http.createSe
  if(!['GET','HEAD'].includes(req.method))return json(res,405,{error:'method'});return staticFile(req,res,u);
  }catch(e){if(!(e instanceof GameError))console.error(e);if(!res.headersSent)json(res,e.status||500,{error:e.code||'server'});else res.end();}
  });const interval=setInterval(()=>game.sweep(),1000);interval.unref();server.on('close',()=>clearInterval(interval));return {server,game};}
-if(require.main===module){let port=Number(process.env.PORT)||10000;createApp().server.listen(port,'0.0.0.0',()=>console.log('Crazy Painter 2.1 – listening on '+port));}
+if(require.main===module){let port=Number(process.env.PORT)||10000;createApp().server.listen(port,'0.0.0.0',()=>console.log('Crazy Painter 2.2 – listening on '+port));}
 module.exports={createApp};
