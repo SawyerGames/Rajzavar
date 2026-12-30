@@ -1,50 +1,64 @@
-import { deflateSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
-const dataDir = new URL('../data/', import.meta.url);
-export const CATALOG = JSON.parse(readFileSync(new URL('catalog.json', dataDir)));
-export const SIZE = 480;
-const crcTable = Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
-function chunk(type,data) {
-  const name=Buffer.from(type), len=Buffer.alloc(4), crc=Buffer.alloc(4);
-  len.writeUInt32BE(data.length);let c=0xffffffff;
-  for(const byte of Buffer.concat([name,data])) c=crcTable[(c^byte)&255]^(c>>>8);
-  crc.writeUInt32BE((c^0xffffffff)>>>0);
-  return Buffer.concat([len,name,data,crc]);
+'use strict';
+const zlib=require('node:zlib');
+const fs=require('node:fs');
+const path=require('node:path');
+const W=384,H=512;
+const cache=new WeakMap();
+function unpack(x){if(cache.has(x))return cache.get(x);const im={w:x.w,h:x.h,rgb:zlib.inflateSync(Buffer.from(x.rgb,'base64'))};cache.set(x,im);return im;}
+function white(w,h){return {w,h,rgb:Buffer.alloc(w*h*3,255)}}
+function crop(im,x,y,w,h){const dst=white(w,h);for(let i=0;i<h;i++)im.rgb.copy(dst.rgb,i*w*3,((y+i)*im.w+x)*3,((y+i)*im.w+x+w)*3);return dst}
+function place(dst,im,x,y,overlay=false){for(let j=0;j<im.h;j++)for(let i=0;i<im.w;i++){if(x+i<0||y+j<0||x+i>=dst.w||y+j>=dst.h)continue;const a=(j*im.w+i)*3,b=((y+j)*dst.w+x+i)*3;if(!overlay){im.rgb.copy(dst.rgb,b,a,a+3);continue;}const light=Math.min(im.rgb[a],im.rgb[a+1],im.rgb[a+2])/255;for(let c=0;c<3;c++)dst.rgb[b+c]=Math.max(0,Math.min(255,Math.round(im.rgb[a+c]+(dst.rgb[b+c]-255)*light)));}}
+function copy(im){return {w:im.w,h:im.h,rgb:Buffer.from(im.rgb)}}
+let crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc(b){let v=0xffffffff;for(let i=0;i<b.length;i++)v=crcTable[(v^b[i])&255]^(v>>>8);return (v^0xffffffff)>>>0}
+function chunk(t,b){const type=Buffer.from(t),out=Buffer.alloc(b.length+12);out.writeUInt32BE(b.length,0);type.copy(out,4);b.copy(out,8);out.writeUInt32BE(crc(out.subarray(4,b.length+8)),b.length+8);return out}
+const pngCache=new WeakMap();
+function png(im){if(pngCache.has(im))return pngCache.get(im);let head=Buffer.alloc(13);head.writeUInt32BE(im.w,0);head.writeUInt32BE(im.h,4);head[8]=8;head[9]=2;const row=im.w*3,raw=Buffer.alloc((row+1)*im.h);for(let y=0;y<im.h;y++){const p=y*(row+1);raw[p]=1;for(let i=0;i<row;i++)raw[p+i+1]=(im.rgb[y*row+i]-(i>=3?im.rgb[y*row+i-3]:0)+256)&255;}let result=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw,{level:4})),chunk('IEND',Buffer.alloc(0))]);pngCache.set(im,result);return result;}
+function resizeGray(im,w,h){let a=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let x0=Math.floor(x*im.w/w),x1=Math.max(x0+1,Math.floor((x+1)*im.w/w)),y0=Math.floor(y*im.h/h),y1=Math.max(y0+1,Math.floor((y+1)*im.h/h)),sum=0,n=0;for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){let p=(j*im.w+i)*3;sum+=(im.rgb[p]*.299+im.rgb[p+1]*.587+im.rgb[p+2]*.114)/255;n++;}a[y*w+x]=sum/n;}return a}
+function features(im,w=72,h=96){
+ const g=resizeGray(im,w,h), ink=new Float32Array(w*h),edge=new Float32Array(w*h),hist=new Float32Array(48);
+ let amount=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=y*w+x;ink[k]=Math.max(0,Math.min(1,(.96-g[k])*2.2));amount+=ink[k];let left=g[y*w+Math.max(0,x-1)],right=g[y*w+Math.min(w-1,x+1)],up=g[Math.max(0,y-1)*w+x],down=g[Math.min(h-1,y+1)*w+x];edge[k]=Math.min(1,Math.hypot(right-left,down-up)*2.5);hist[Math.min(7,Math.floor(y*8/h))*6+Math.min(5,Math.floor(x*6/w))]+=ink[k]+edge[k]*2;}
+ return {g,ink,edge,hist,amount,w,h};
 }
-export function png(gray,w,h) {
-  if(gray.length!==w*h) throw new Error('Invalid raster');
-  const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8; // grayscale
-  const lines=Buffer.alloc((w+1)*h);
-  for(let y=0;y<h;y++)Buffer.from(gray.buffer,gray.byteOffset+y*w,w).copy(lines,y*(w+1)+1);
-  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(lines,{level:6})),chunk('IEND',Buffer.alloc(0))]);
+function tolerant(a,b,w,h,r=3){let support=0,match=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=a[y*w+x];if(v<.075)continue;let best=0;for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;let v2=b[(y+dy)*w+x+dx]*(1-.55*Math.hypot(dx,dy)/(r*1.42));if(v2>best)best=v2;}support+=v;match+=v*Math.min(1,best/(v+.05));}return support?match/support:0;}
+function score(ref,draw){
+ if(ref.w===draw.w&&ref.h===draw.h&&ref.rgb.equals(draw.rgb))return 100;
+ const a=features(ref),b=features(draw);
+ if(b.amount<4)return 1;
+ const edge=(tolerant(a.edge,b.edge,a.w,a.h,3)+tolerant(b.edge,a.edge,a.w,a.h,3))/2;
+ const shape=(tolerant(a.ink,b.ink,a.w,a.h,4)+tolerant(b.ink,a.ink,a.w,a.h,4))/2;
+ const sumA=a.hist.reduce((s,v)=>s+v,0)||1,sumB=b.hist.reduce((s,v)=>s+v,0)||1;
+ let spatial=0;for(let i=0;i<a.hist.length;i++)spatial+=Math.min(a.hist[i]/sumA,b.hist[i]/sumB);
+ const density=Math.min(a.amount,b.amount)/Math.max(a.amount,b.amount,1);
+ return Math.max(1,Math.min(100,Math.round(100*(.48*edge+.24*shape+.23*spatial+.05*density))));
 }
-export const asImage=(gray,w,h)=>'data:image/png;base64,'+png(gray,w,h).toString('base64');
-export function getArt(id){if(!CATALOG.some(a=>a.id===id))throw Error('Unknown art');return readFileSync(new URL(id+'.raw',dataDir));}
-export function tiles(n,size=SIZE) {
-  const splits={2:[2],3:[3],4:[2,2],5:[2,3],6:[3,3],7:[3,4],8:[4,4]}[n];
-  if(!splits)throw Error('Unsupported player count');
-  let done=0;const rs=[];
-  for(const cols of splits){
-    const y0=Math.floor(done*size/n),y1=Math.floor((done+cols)*size/n);
-    for(let i=0;i<cols;i++){
-      const x0=Math.floor(i*size/cols),x1=Math.floor((i+1)*size/cols);
-      rs.push({x:x0,y:y0,w:x1-x0,h:y1-y0});
-    }
-    done+=cols;
+function makeLayouts(w,h,n){
+ const recurse=(x,y,w,h,n)=>{
+  if(n===1)return [[{x,y,w,h}]];
+  let result=[];
+  for(let a=1;a<n;a++){
+   let left=Math.round(w*a/n),top=Math.round(h*a/n);
+   for(const A of recurse(x,y,left,h,a))for(const B of recurse(x+left,y,w-left,h,n-a))result.push([...A,...B]);
+   for(const A of recurse(x,y,w,top,a))for(const B of recurse(x,y+top,w,h-top,n-a))result.push([...A,...B]);
   }
-  return rs;
-}
-export function crop(art,t,size=SIZE) {
-  const result=Buffer.alloc(t.w*t.h);
-  for(let y=0;y<t.h;y++)art.copy(result,y*t.w,(t.y+y)*size+t.x,(t.y+y)*size+t.x+t.w);
   return result;
+ };
+ const unique=new Map();
+ for(const parts of recurse(0,0,w,h,n)){
+  const key=parts.map(p=>[p.x,p.y,p.w,p.h].join(',')).sort().join(';');
+  if(!unique.has(key))unique.set(key,parts);
+ }
+ return [...unique.values()];
 }
-export function assemble(entries,size=SIZE) {
-  const art=Buffer.alloc(size*size,255);
-  for(const entry of entries){
-    if(!entry.raw)continue;const t=entry.tile;
-    if(entry.raw.length!==t.w*t.h)throw Error('Invalid tile');
-    for(let y=0;y<t.h;y++)entry.raw.copy(art,(t.y+y)*size+t.x,y*t.w,(y+1)*t.w);
-  }
-  return art;
+function complexityMap(im){const g=resizeGray(im,im.w,im.h),map=new Float32Array(im.w*im.h),p=new Float64Array((im.w+1)*(im.h+1));for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){let i=y*im.w+x;const dx=Math.abs(g[i]-g[y*im.w+Math.min(x+1,im.w-1)]),dy=Math.abs(g[i]-g[Math.min(y+1,im.h-1)*im.w+x]);map[i]=Math.min(1,(dx+dy)*6)+.12*Math.max(0,(.96-g[i])*1.5);let q=(y+1)*(im.w+1)+x+1;p[q]=map[i]+p[q-1]+p[q-im.w-1]-p[q-im.w-2];}return r=>{let s=im.w+1,a=r.y*s+r.x,b=(r.y+r.h)*s+r.x;return (p[b+r.w]-p[b]-p[a+r.w]+p[a])/(r.w*r.h)};}
+const catalog={solo:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/solo.json'))),portraits:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/portraits.json'))),scenes:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/scenes.json')))};
+const pick=xs=>xs[Math.floor(Math.random()*xs.length)];
+const balanced=new Map();
+function portraitCandidates(n){if(balanced.has(n))return balanced.get(n);let list=catalog.portraits.map(p=>{const im=unpack(p),m=complexityMap(im);const layouts=makeLayouts(im.w,im.h,n).map(parts=>{const v=parts.map(m),avg=v.reduce((s,x)=>s+x,0)/n;return {parts,balance:Math.min(...v)/(Math.max(...v)||1)-.2*(Math.max(...v)-Math.min(...v))/(avg||1)};}).sort((a,b)=>b.balance-a.balance);return {p,...layouts[0]};}).sort((a,b)=>b.balance-a.balance);balanced.set(n,list);return list}
+function shuffle(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function round(stage,n){if(stage===1){const x=pick(catalog.solo),im=unpack(x);return {original:im,parts:Array.from({length:n},()=>({x:0,y:0,ref:im}))};}
+ if(stage===2){const choices=portraitCandidates(n),qualified=choices.filter(x=>x.balance>=.55),{p,parts}=pick(qualified.length>=8?qualified:choices.slice(0,8));const original=unpack(p);return {original,parts:shuffle(parts.map(r=>({...r,ref:crop(original,r.x,r.y,r.w,r.h)})))};}
+ const x=pick(catalog.scenes.filter(s=>s.n===n));return {original:unpack(x.original),bg:unpack(x.bg),parts:shuffle(x.parts.map(p=>({x:p.x,y:p.y,hu:p.hu,en:p.en,ref:unpack(p)})))};
 }
+module.exports={W,H,white,crop,place,copy,png,score,round,makeLayouts,portraitCandidates};

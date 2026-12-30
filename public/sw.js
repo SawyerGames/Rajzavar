@@ -1,9 +1,6 @@
-const CACHE = 'festomuhely-v0.1.0';
-const FILES = ['./','./index.html','./style.css','./app.js','./scanner.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./cover.png','./config.js'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate', e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch', e=>{
-  const u=new URL(e.request.url);
-  if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/api/')) return;
-  e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r || (e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))));
-});
+const VERSION='crazy-painter-v2.0.0';
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key!==VERSION)await caches.delete(key);await self.clients.claim();})()));
+// The game requires the server. Never cache room data or drawings.
+self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(url.origin!==location.origin||event.request.method!=='GET'||url.pathname.startsWith('/api/'))return;
+ if(event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(()=>new Response('<html lang="hu"><meta name="viewport" content="width=device-width"><body><h2>Crazy Painter</h2><p>Internetkapcsolat szükséges a játékhoz. / Connect to the internet to play.</p><button onclick="location.reload()">Újra / Retry</button></body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})));});

@@ -1,97 +1,63 @@
-import {randomBytes,randomInt} from 'node:crypto';
-import {CATALOG,SIZE,asImage,getArt,tiles,crop,assemble} from './images.js';
-import {scoreImages} from './scoring.js';
-export const LIMITS={min:2,max:8,countdown:3000,draw:30000,scan:30000,reveal:5000,ttl:3*60*60*1000};
-export const PATRONS=[
-  {name:'Gróf Piktor',icon:'🎩',line:'A művészet nem ismer határokat. Remélem, önök sem!'},
-  {name:'Madame Ecset',icon:'👑',line:'Kérem, valami egészen kivételeset alkossanak nekem!'},
-  {name:'Báró Vázlat',icon:'🧐',line:'A részletek nagyon fontosak, kedves festőim.'},
-  {name:'Signora Paletta',icon:'🌹',line:'Bízom a rendkívüli tehetségükben!'},
-  {name:'Mr. Képkeret',icon:'🎨',line:'Már előkészítettem a helyet a falon.'}
-];
-export const randomToken=()=>randomBytes(24).toString('hex');
-export const publicPlayer=p=>({id:p.id,name:p.name,avatar:p.avatar,ready:p.ready,submitted:p.submitted,active:p.active});
-export function error(msg,status=400){const e=new Error(msg);e.status=status;throw e;}
-export function newPlayer(name,avatar){
-  name=String(name??'').trim();if(!name||name.length>24)error('A név 1–24 karakter lehet.');
-  return {id:randomBytes(7).toString('hex'),token:randomToken(),name,avatar:Math.min(7,Math.max(0,Number.isInteger(avatar)?avatar:0)),ready:false,submitted:false,active:true};
+'use strict';
+const crypto=require('node:crypto'), I=require('./images');
+const randomId=()=>crypto.randomBytes(12).toString('hex');
+const mood=s=>s<=30?'angry':s<=60?'unhappy':s<=80?'thinking':'happy';
+class GameError extends Error{constructor(status,code){super(code);this.status=status;this.code=code;}}
+const fail=(s,c)=>{throw new GameError(s,c)};
+class Game{
+ constructor({now=Date.now,reviewMs=10000,countdownMs=3000}={}){this.rooms=new Map();this.now=now;this.reviewMs=reviewMs;this.countdownMs=countdownMs;}
+ cleanName(name){if(typeof name!=='string')fail(400,'name');let n=name.trim().slice(0,30);if(!n)fail(400,'name');return n;}
+ player(name){return {id:randomId(),token:crypto.randomBytes(24).toString('hex'),name:this.cleanName(name),scores:[]}}
+ create(body){const n=Number(body.capacity),seconds=Number(body.seconds);if(![2,3,4].includes(n)||![30,60,90,120].includes(seconds))fail(400,'settings');if(this.rooms.size>=30)fail(503,'busy');let code;do{code=String(crypto.randomInt(1000,10000));}while(this.rooms.has(code));
+ const host=this.player(body.name),r={code,capacity:n,seconds,host:host.id,players:[host],phase:'lobby',stage:0,round:null,ready:new Set(),drawings:new Map(),reviews:[],history:[],created:this.now(),touched:this.now(),deadline:null,index:0};this.rooms.set(code,r);return {code,token:host.token,id:host.id};}
+ get(code){const r=this.rooms.get(code);if(!r)fail(404,'room');return r}
+ join(code,body){const r=this.get(code);if(r.phase!=='lobby')fail(409,'started');if(r.players.length>=r.capacity)fail(409,'full');const p=this.player(body.name);if(r.players.some(u=>u.name.toLocaleLowerCase()===p.name.toLocaleLowerCase()))fail(409,'duplicate');r.players.push(p);r.touched=this.now();return {code,token:p.token,id:p.id}}
+ auth(code,token){const r=this.get(code),p=r.players.find(p=>p.token===token);if(!p)fail(401,'session');r.touched=this.now();this.tick(r);return [r,p];}
+ requireHost(r,p){if(r.host!==p.id)fail(403,'host');}
+ begin(r){r.round=I.round(r.stage,r.capacity);r.phase='prep';r.deadline=null;r.ready=new Set();r.drawings=new Map();r.reviews=[];r.index=0;}
+ tick(r){const t=this.now();
+ if(r.phase==='countdown'&&t>=r.deadline){r.phase='draw';r.deadline+=r.seconds*1000;}
+ if(r.phase==='draw'&&t>=r.deadline){r.phase='scan';r.deadline=null;}
+ if(r.phase==='review'&&t>=r.deadline){while(r.phase==='review'&&t>=r.deadline){r.index++;if(r.index>=r.reviews.length){r.phase=r.stage===3?'final':'between';r.deadline=null;}else r.deadline+=this.reviewMs;}}
+ }
+ ready(r,p){if(r.phase!=='prep')fail(409,'phase');r.ready.add(p.id);if(r.ready.size===r.capacity){r.phase='countdown';r.deadline=this.now()+this.countdownMs;}}
+ action(r,p,type){if(type==='start'){this.requireHost(r,p);if(r.phase!=='lobby'||r.players.length!==r.capacity)fail(409,'notReady');r.phase='welcome';}
+ else if(type==='next'){this.requireHost(r,p);if(!['welcome','between'].includes(r.phase))fail(409,'phase');r.stage++;this.begin(r);}
+ else if(type==='ready')this.ready(r,p);
+ else if(type==='leave'){if(r.phase==='lobby'){if(r.host===p.id)this.rooms.delete(r.code);else r.players=r.players.filter(u=>u!==p);}else if(r.phase==='final'){/* end locally */}else fail(409,'active');}
+ else if(type==='cancel'){this.requireHost(r,p);this.rooms.delete(r.code);}
+ else fail(400,'action');}
+ part(r,p){return r.round.parts[r.players.indexOf(p)];}
+ reference(r,p){if(r.phase!=='draw')fail(403,'phase');return this.part(r,p).ref}
+ submit(r,p,b){if(r.phase!=='scan')fail(409,'phase');if(r.drawings.has(p.id))fail(409,'submitted');const ref=this.part(r,p).ref;let rgb;
+ if(b.blank===true)rgb=I.white(ref.w,ref.h).rgb;
+ else{if(b.w!==ref.w||b.h!==ref.h||typeof b.rgb!=='string'||b.rgb.length!==4*Math.ceil(ref.w*ref.h*3/3))fail(400,'image');rgb=Buffer.from(b.rgb,'base64');if(rgb.length!==ref.w*ref.h*3)fail(400,'image');}
+ r.drawings.set(p.id,{w:ref.w,h:ref.h,rgb});
+ if(r.drawings.size===r.capacity)this.evaluate(r);
+ }
+ evaluate(r){const round=r.round,s=r.stage,items={},individual=[];let combined,fgOriginal,fgDraw;
+ if(s===2){combined=I.white(round.original.w,round.original.h);}
+ if(s===3){combined=I.copy(round.bg);fgOriginal=I.white(round.original.w,round.original.h);fgDraw=I.white(round.original.w,round.original.h);}
+ for(let i=0;i<r.players.length;i++){let p=r.players[i],part=round.parts[i],draw=r.drawings.get(p.id),score=I.score(part.ref,draw);p.scores.push(score);
+ const k='p'+i,refKey=k+'-ref',drawKey=k+'-draw';items[refKey]=part.ref;items[drawKey]=draw;
+ individual.push({type:'individual',player:p.name,playerId:p.id,hu:part.hu||null,en:part.en||null,score,mood:mood(score),refKey,drawKey});
+ if(s===2)I.place(combined,draw,part.x,part.y);
+ if(s===3){I.place(combined,draw,part.x,part.y,true);I.place(fgOriginal,part.ref,part.x,part.y,true);I.place(fgDraw,draw,part.x,part.y,true);}
+ }
+ let cards=[],gallery=[];
+ if(s>1){let score=s===2?I.score(round.original,combined):I.score(fgOriginal,fgDraw);items['team-ref']=round.original;items['team-draw']=combined;
+ const card={type:'team',score,mood:mood(score),refKey:'team-ref',drawKey:'team-draw'};cards.push(card);gallery.push(card);}
+ cards.push(...individual);gallery.push(...individual);
+ r.history.push({stage:s,items,cards,gallery});r.reviews=cards;r.index=0;r.phase='review';r.deadline=this.now()+this.reviewMs;
+ }
+ image(r,stage,key){const h=r.history.find(h=>h.stage===stage);if(!h||!Object.hasOwn(h.items,key))fail(404,'image');
+ if(r.phase==='review'&&stage===r.stage){const allowed=r.reviews.slice(0,r.index+1).some(c=>c.refKey===key||c.drawKey===key);if(!allowed)fail(403,'phase');}
+ return h.items[key];}
+ state(r,p){const self=r.players.indexOf(p),base={code:r.code,capacity:r.capacity,seconds:r.seconds,hostId:r.host,selfId:p.id,phase:r.phase,stage:r.stage,deadline:r.deadline,serverNow:this.now(),players:r.players.map(u=>({id:u.id,name:u.name,ready:r.ready.has(u.id),submitted:r.drawings.has(u.id)})),readyCount:r.ready.size,submittedCount:r.drawings.size,ownSubmitted:r.drawings.has(p.id),ownReady:r.ready.has(p.id)};
+ if(r.round&&['prep','countdown','draw','scan'].includes(r.phase)){const ref=r.round.parts[self].ref;base.reference={w:ref.w,h:ref.h};if(r.phase==='draw'){base.reference.hu=r.round.parts[self].hu||null;base.reference.en=r.round.parts[self].en||null;}}
+ if(r.phase==='review')Object.assign(base,{review:r.reviews[r.index],reviewIndex:r.index,reviewTotal:r.reviews.length});
+ if(r.phase==='final'){base.ranking=r.players.map(p=>({id:p.id,name:p.name,scores:p.scores,total:p.scores.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total);base.gallery=r.history.flatMap(h=>h.gallery.map(c=>({...c,stage:h.stage})));}
+ return base;}
+ sweep(){const now=this.now();for(const [code,r] of this.rooms){if(now-r.touched>6*60*60*1000)this.rooms.delete(code);else this.tick(r);}}
 }
-export function makeRoom(code,player,now=Date.now()){
-  return {code,players:[player],hostId:player.id,phase:'lobby',roundNo:0,deadline:null,lives:3,coins:0,successes:0,failures:0,level:1,used:new Set(),gallery:[],round:null,touched:now,startedCount:0,changedCount:false,endReason:null};
-}
-export function active(room){return room.players.filter(p=>p.active);}
-const shuffle=list=>{for(let i=list.length-1;i>0;i--){const j=randomInt(i+1);[list[i],list[j]]=[list[j],list[i]];}return list;};
-function resetPlayers(room){for(const p of active(room)){p.ready=false;p.submitted=false;}}
-function finish(room,reason){room.phase='over';room.endReason=reason;room.deadline=null;}
-export function startRound(room,now=Date.now()){
-  const players=active(room);if(players.length<2){finish(room,'Túl kevés játékos maradt.');return;}
-  if(room.lives<=0){finish(room,'Elfogytak a műhely életei.');return;}
-  const options=CATALOG.filter(x=>x.level===room.level&&!room.used.has(x.id));
-  if(!options.length){finish(room,'Ezen a szinten elfogytak az új megrendelések.');return;}
-  const art=options[randomInt(options.length)];room.used.add(art.id);room.roundNo++;
-  const raw=getArt(art.id), rects=shuffle(tiles(players.length));
-  room.round={art,raw,patron:PATRONS[randomInt(PATRONS.length)],entries:players.map((p,i)=>({playerId:p.id,playerName:p.name,tile:rects[i],fragment:asImage(crop(raw,rects[i]),rects[i].w,rects[i].h),raw:null})),result:null};
-  resetPlayers(room);room.phase='prepare';room.deadline=null;room.touched=now;
-}
-export function reward(total,level,lives){
-  const base=total===100?500:total>=95?300:total>=80?200:total>=60?100:0;
-  return {success:total>=60,earned:base*[1,1.5,2,3,5][level-1],lives:Math.max(0,Math.min(3,lives+(total>=95?1:total<60?-1:0)))};
-}
-export function evaluate(room,now){
-  if(room.phase!=='scan')return;
-  const r=room.round,combined=assemble(r.entries), score=scoreImages(r.raw,combined,SIZE,r.entries.map(x=>x.tile)),bonus=reward(score.total,room.level,room.lives);
-  const oldLives=room.lives;room.coins+=bonus.earned;room.lives=bonus.lives;
-  if(bonus.success)room.successes++;else room.failures++;
-  const result={round:room.roundNo,title:r.art.title,level:room.level,score:score.total,breakdown:score,earned:bonus.earned,success:bonus.success,lifeChange:room.lives-oldLives,original:asImage(r.raw,SIZE,SIZE),drawing:asImage(combined,SIZE,SIZE),patron:r.patron,players:r.entries.map(x=>({name:x.playerName,tile:x.tile,submitted:!!x.raw}))};
-  r.result=result;room.gallery.push(result);room.level=Math.min(5,1+Math.floor(room.successes/3));
-  resetPlayers(room);room.phase='reveal';room.deadline=now+LIMITS.reveal;
-}
-export function tick(room,now=Date.now(),limits=LIMITS){
-  const players=active(room);
-  if(room.phase==='prepare'&&players.length>=2&&players.every(p=>p.ready)){room.phase='countdown';room.deadline=now+limits.countdown;}
-  if(room.phase==='countdown'&&now>=room.deadline){room.phase='draw';room.deadline+=limits.draw;}
-  if(room.phase==='draw'&&now>=room.deadline){room.phase='scan';room.deadline+=limits.scan;}
-  if(room.phase==='scan'&&(now>=room.deadline||players.every(p=>p.submitted)))evaluate(room,now);
-  if(room.phase==='reveal'&&now>=room.deadline){room.phase='result';room.deadline=null;}
-  if(room.phase==='result'&&players.filter(p=>p.active).length&&players.every(p=>p.ready)){
-    if(room.lives<=0)finish(room,'Elfogytak a műhely életei.');else startRound(room,now);
-  }
-}
-export function action(room,p,act,body,now=Date.now(),limits=LIMITS){
-  tick(room,now,limits);
-  if(!p.active)error('Kiléptél a játékból.',403);
-  if(act==='ready'){
-    if(!['lobby','prepare','result'].includes(room.phase))error('Most nem lehet készenlétet jelölni.',409);
-    p.ready=body.ready!==false;
-  }else if(act==='start'){
-    if(room.phase!=='lobby'||room.hostId!==p.id)error('Csak a szobavezető indíthatja a játékot.',403);
-    if(active(room).length<2||!active(room).every(x=>x.ready))error('Legalább két kész játékos szükséges.');
-    room.startedCount=active(room).length;startRound(room,now);
-  }else if(act==='submit'){
-    if(room.phase!=='scan')error('A szkennelési idő lejárt vagy még nem kezdődött meg.',409);
-    if(body.round!==room.roundNo)error('Ez a rajz egy másik fordulóhoz tartozik.',409);
-    const entry=room.round.entries.find(e=>e.playerId===p.id);
-    if(!entry)error('Nincs kiosztott képrészleted.',409);
-    if(p.submitted)return;
-    if(typeof body.raster!=='string'||!/^[A-Za-z0-9+/]*={0,2}$/.test(body.raster))error('Érvénytelen rajz.');
-    const raw=Buffer.from(body.raster,'base64');if(raw.length!==entry.tile.w*entry.tile.h)error('Helytelen rajzméret.');
-    entry.raw=raw;p.submitted=true;
-  }else if(act==='leave'){
-    p.active=false;p.ready=false;room.changedCount=true;
-    if(room.hostId===p.id)room.hostId=active(room)[0]?.id??null;
-    if(active(room).length<2&&room.phase!=='lobby')finish(room,'Túl kevés játékos maradt.');
-  }else if(act==='kick'){
-    if(room.phase!=='lobby'||room.hostId!==p.id)error('Csak a váróteremben lehet eltávolítani játékost.',403);
-    const target=room.players.find(x=>x.id===body.id&&x.id!==p.id);if(target){target.active=false;target.ready=false;}
-  }else if(act==='restart'){
-    if(room.phase!=='over'||room.hostId!==p.id||active(room).length<2)error('Most nem indítható új játék.',409);
-    Object.assign(room,{phase:'lobby',roundNo:0,deadline:null,lives:3,coins:0,successes:0,failures:0,level:1,used:new Set(),gallery:[],round:null,startedCount:0,changedCount:false,endReason:null});resetPlayers(room);
-  }else error('Ismeretlen művelet.',404);
-  room.touched=now;tick(room,now,limits);
-}
-export function view(room,p,now=Date.now(),limits=LIMITS){
-  tick(room,now,limits);
-  if(!p.active)error('Már nem vagy a szobában.',403);
-  const r=room.round,entry=r?.entries.find(e=>e.playerId===p.id);
-  return {code:room.code,me:p.id,hostId:room.hostId,phase:room.phase,deadline:room.deadline,serverNow:now,players:active(room).map(publicPlayer),lives:room.lives,coins:room.coins,successes:room.successes,failures:room.failures,level:room.level,round:room.roundNo,patron:r?.patron??null,aspect:entry?{w:entry.tile.w,h:entry.tile.h}:null,fragment:room.phase==='draw'?entry?.fragment:null,submitted:!!p.submitted,result:room.phase==='reveal'?{drawing:r.result.drawing}:['result','over'].includes(room.phase)?r?.result:null,history:room.gallery.filter(x=>room.phase!=='reveal'||x.round!==room.roundNo).map(({round,title,score,level,earned,success})=>({round,title,score,level,earned,success})),endReason:room.endReason,changedCount:room.changedCount};
-}
+module.exports={Game,GameError,mood};
