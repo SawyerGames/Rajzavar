@@ -7,7 +7,7 @@ const cache=new WeakMap();
 function unpack(x){if(cache.has(x))return cache.get(x);const im={w:x.w,h:x.h,rgb:zlib.inflateSync(Buffer.from(x.rgb,'base64'))};cache.set(x,im);return im;}
 function white(w,h){return {w,h,rgb:Buffer.alloc(w*h*3,255)}}
 function crop(im,x,y,w,h){const dst=white(w,h);for(let i=0;i<h;i++)im.rgb.copy(dst.rgb,i*w*3,((y+i)*im.w+x)*3,((y+i)*im.w+x+w)*3);return dst}
-function place(dst,im,x,y,overlay=false){for(let j=0;j<im.h;j++)for(let i=0;i<im.w;i++){if(x+i<0||y+j<0||x+i>=dst.w||y+j>=dst.h)continue;const a=(j*im.w+i)*3,b=((y+j)*dst.w+x+i)*3;if(!overlay){im.rgb.copy(dst.rgb,b,a,a+3);continue;}const light=Math.min(im.rgb[a],im.rgb[a+1],im.rgb[a+2])/255;for(let c=0;c<3;c++)dst.rgb[b+c]=Math.max(0,Math.min(255,Math.round(im.rgb[a+c]+(dst.rgb[b+c]-255)*light)));}}
+function place(dst,im,x,y,overlay=false){for(let j=0;j<im.h;j++)for(let i=0;i<im.w;i++){if(x+i<0||y+j<0||x+i>=dst.w||y+j>=dst.h)continue;const a=(j*im.w+i)*3,b=((y+j)*dst.w+x+i)*3;if(!overlay){im.rgb.copy(dst.rgb,b,a,a+3);continue;}const light=im.alpha?(255-im.alpha[j*im.w+i])/255:Math.min(im.rgb[a],im.rgb[a+1],im.rgb[a+2])/255;for(let c=0;c<3;c++)dst.rgb[b+c]=Math.max(0,Math.min(255,Math.round(im.rgb[a+c]+(dst.rgb[b+c]-255)*light)));}}
 function copy(im){return {w:im.w,h:im.h,rgb:Buffer.from(im.rgb)}}
 let crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
 function crc(b){let v=0xffffffff;for(let i=0;i<b.length;i++)v=crcTable[(v^b[i])&255]^(v>>>8);return (v^0xffffffff)>>>0}
@@ -26,12 +26,14 @@ function score(ref,draw){
  if(ref.w===draw.w&&ref.h===draw.h&&ref.rgb.equals(draw.rgb))return 100;
  const a=features(ref),b=features(draw);
  if(b.amount<4)return 1;
- const edge=(tolerant(a.edge,b.edge,a.w,a.h,3)+tolerant(b.edge,a.edge,a.w,a.h,3))/2;
+ const edge=(tolerant(a.edge,b.edge,a.w,a.h,4)+tolerant(b.edge,a.edge,a.w,a.h,4))/2;
  const shape=(tolerant(a.ink,b.ink,a.w,a.h,4)+tolerant(b.ink,a.ink,a.w,a.h,4))/2;
  const sumA=a.hist.reduce((s,v)=>s+v,0)||1,sumB=b.hist.reduce((s,v)=>s+v,0)||1;
  let spatial=0;for(let i=0;i<a.hist.length;i++)spatial+=Math.min(a.hist[i]/sumA,b.hist[i]/sumB);
  const density=Math.min(a.amount,b.amount)/Math.max(a.amount,b.amount,1);
- return Math.max(1,Math.min(100,Math.round(100*(.48*edge+.24*shape+.23*spatial+.05*density))));
+ const similarity=Math.max(0,Math.min(1,.46*edge+.24*shape+.25*spatial+.05*density));
+ // A forgiving curve for quick, imperfect pencil drawings; blank pages remain 1.
+ return Math.max(1,Math.min(100,Math.round(1+99*Math.pow(similarity,.52))));
 }
 function makeLayouts(w,h,n){
  const recurse=(x,y,w,h,n)=>{

@@ -1,6 +1,8 @@
-const VERSION='crazy-painter-v2.0.0';
-self.addEventListener('install',()=>self.skipWaiting());
+const VERSION='crazy-painter-v2.1.0';
+const CORE=['/','/style.css?v=21','/scanner.js?v=21','/painting.js?v=21','/sounds.js?v=21','/app.js?v=21','/manifest.webmanifest','/assets/logo.webp','/assets/home.webp','/assets/start.webp','/assets/button.webp','/assets/settings.webp','/assets/icon-192.png','/assets/icon-512.png','/assets/player.webp','/assets/book.webp'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(VERSION);await Promise.all(CORE.map(async p=>{try{await c.add(new Request(p,{cache:'reload'}));}catch{}}));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key!==VERSION)await caches.delete(key);await self.clients.claim();})()));
-// The game requires the server. Never cache room data or drawings.
-self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(url.origin!==location.origin||event.request.method!=='GET'||url.pathname.startsWith('/api/'))return;
- if(event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(()=>new Response('<html lang="hu"><meta name="viewport" content="width=device-width"><body><h2>Crazy Painter</h2><p>Internetkapcsolat szükséges a játékhoz. / Connect to the internet to play.</p><button onclick="location.reload()">Újra / Retry</button></body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}})));});
+self.addEventListener('fetch',event=>{const r=event.request,u=new URL(r.url);if(u.origin!==location.origin||r.method!=='GET'||u.pathname.startsWith('/api/')||u.pathname==='/healthz'||u.pathname.endsWith('.mp3'))return;
+ if(r.mode==='navigate'){event.respondWith((async()=>{try{const result=await fetch(r);if(result.ok){const c=await caches.open(VERSION);await c.put('/',result.clone());}return result;}catch{return (await caches.match('/'))||new Response('<html lang="hu"><meta name="viewport" content="width=device-width"><body><h2>Crazy Painter</h2><p>Internetkapcsolat szükséges / Connect to the internet.</p></body></html>',{headers:{'Content-Type':'text/html; charset=utf-8'}});}})());}
+ else if(CORE.includes(u.pathname+u.search))event.respondWith((async()=>{const c=await caches.open(VERSION),cached=await c.match(r);if(cached)return cached;const result=await fetch(r);if(result.ok)await c.put(r,result.clone());return result;})());
+});

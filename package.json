@@ -1,1 +1,14 @@
-{"name":"crazy-painter","version":"2.0.0","private":true,"description":"Crazy Painter – kooperatív rajzjáték, 2–4 játékos","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=20"},"license":"UNLICENSED"}
+{
+  "name": "crazy-painter",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Crazy Painter – kooperatív rajzjáték, 2–4 játékos",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "UNLICENSED"
+}
