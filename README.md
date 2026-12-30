@@ -1,138 +1,67 @@
-# Festőműhely · SawyerGames
+# Crazy Painter – 2.0.0
 
-**V0.1.0 – működő, továbbfejleszthető prototípus**  
-A „Festőműhely” ideiglenes munkacím, nem jóváhagyott végleges név.
+A SawyerGames kooperatív, papíron rajzolós társasjátéka. Ez a kiadás 2–4 telefonos játékosnak készült, a beküldött grafikai és zenei készlettel. Magyar és angol felület. Androidon és iPhone-on böngészőből használható, PWA-ként a kezdőképernyőhöz is adható. Internetkapcsolat szükséges.
 
-2–8 játékos, külön telefon, közös virtuális műhely. A játékosok 30 másodpercig rajzolják titkos képrészletüket papírra, majd fényképezik, az alkalmazás az eredeti pozíciókba helyezi és értékeli a lapokat.
+## Frissítés a már meglévő Render alkalmazásra
 
-## 1. Első teszt saját számítógépen
+A meglévő GitHub repository: https://github.com/SawyerGames/Rajzavar
 
-1. Telepítsd a Node.js 22 vagy újabb verzióját (https://nodejs.org/).
-2. Csomagold ki a projektet, nyisd meg a mappát terminálban.
-3. Írd be:
+1. A ZIP-et bontsd ki. **Ne a ZIP-et töltsd fel!** A kibontott mappában találod a program fájljait.
+2. Nyisd meg a repositoryt, válaszd ki a `main` ágat. A repository gyökérkönyvtárába töltsd fel az új csomag **tartalmát**, az almappákkal együtt. Cseréld a meglévő, azonos nevű fájlokat. A `package.json`, `server.js`, `Dockerfile`, `public/`, `src/` és `data/` ugyanazon a gyökérszinten legyenek. A régi változatot érdemes külön ágban vagy mentésként megőrizni.
+3. Ellenőrizd a fájlokat, majd készíts commitot a `main` ágra. A készülő fájlok egyenként 25 MB alattiak.
+4. Nyisd meg a Render dashboardot (https://dashboard.render.com/), majd válaszd a meglévő **Rajzavar** webszolgáltatást. Ha az automatikus deploy be van kapcsolva, az új commit települ. Ha nincs, válaszd a **Manual Deploy → Deploy latest commit** lehetőséget. A szolgáltatásnak Docker runtime-mal a mellékelt Dockerfile-t kell használnia (Dockerfile Path: `./Dockerfile`, Root Directory üres). A `render.yaml` csak új Blueprint telepítéséhez szükséges; a meglévő szolgáltatást nem kell megszüntetni.
+5. A sikeres telepítés után ugyanaz a cím marad: **https://rajzavar.onrender.com/**. A szerver verziója ellenőrizhető a https://rajzavar.onrender.com/healthz címen, ahol `version: "2.0.0"` jelenik meg.
+6. Ha a régi felület marad, frissítsd az oldalt. Ha korábban a telefon kezdőképernyőjére telepítetted, távolítsd el a régi parancsikont, nyisd meg a címet a böngészőből, majd add hozzá ismét a kezdőképernyőhöz. Az Android/iOS esetenként gyorsítótárazza az alkalmazás nevét vagy ikonját.
 
-   ```bash
-   npm start
-   ```
+**Ne hozz létre új Render szolgáltatást, ha meg szeretnéd tartani a meglévő URL-t.**
 
-4. Nyisd meg a `http://localhost:8080` címet.
-5. A kétjátékos teszthez nyiss egy normál és egy privát böngészőablakot. Az egyik hozzon létre műhelyt, a másik a hatjegyű kóddal csatlakozzon. (Két teljesen független böngészőprofil is használható.)
+### Node.js beállítás (ha a szolgáltatás nem Docker runtime-mal fut)
 
-Nincs szükség npm-csomag telepítésére, API-kulcsra, Firebase-fiókra vagy fizetős AI-ra az alapverzióhoz.
+- Runtime: Node
+- Build command: `npm install`
+- Start command: `npm start`
+- Health check path: `/healthz`
+- Port: a Render által adott `PORT` környezeti változó automatikusan használatba kerül.
 
-**Helyi Wi-Fi próba:** ugyanazon a Wi-Fi-n másik telefonon a számítógép helyi IP-címével és a 8080-as porttal nyitható meg a játék, ha a tűzfal engedi. A böngészőbe épített élő kamera általában HTTPS-t vagy localhostot igényel; az egyszerű kamerás fotóbevitelt külön is meg lehet próbálni. A teljes mobilos teszteléshez használj HTTPS-es hosztolást.
+## Helyi teszt
 
-## 2. Feltöltés a GitHubra
-
-A csomag már Git-repozitóriumként használható. A GitHub-tárhely azonban **nem futtat Node.js szervert**: a többjátékos játékhoz külön futtatókörnyezet kell.
-
-1. Hozz létre egy új repót a SawyerGames GitHub-fiókban, például `festomuhely` néven.
-2. A ZIP-et csomagold ki. Töltsd fel a **kicsomagolt projekt tartalmát**, ne magát a ZIP-et. A rejtett `.github` mappa és a `.gitignore` is kerüljön a tárolóba.
-3. Ha a terminálos Git-feltöltést választod, az üres repó címe alapján:
-
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial Festomuhely PWA v0.1.0"
-   git branch -M main
-   git remote add origin https://github.com/SAWYERGAMES/festomuhely.git
-   git push -u origin main
-   ```
-
-   A feltöltéshez a saját GitHub-hitelesítésed szükséges; a címet igazítsd a ténylegesen létrehozott repóhoz.
-
-## 3. Több telefonon való használat: ajánlott telepítés
-
-A projekt Node.js szervere ugyanazon a HTTPS címen szolgálja ki a PWA-t és a játék API-ját; így nincs külön CORS-beállítás és a telepítés is egyszerűbb. Tetszőleges Node-kompatibilis tárhely használható.
-
-Példa: Render (https://render.com/).
-
-- Hozz létre egy Node Web Service-t, és kösd hozzá az előző pontban elkészült GitHub repót.
-- Build parancs: `npm install`.
-- Start parancs: `npm start`.
-- Health check: `/api/health`.
-- A projekt tartalmaz opcionális `render.yaml` Blueprint-konfigurációt is.
-- Ellenőrizd a szolgáltatónál az aktuális csomagokat, árakat és esetleges alvó állapotot. A szolgáltatást itt nem állítottuk üzembe.
-
-Az elkészült szerver HTTPS-címét nyissa meg minden telefon.
-
-- **Android:** Chrome vagy megfelelő PWA-böngésző → menü → alkalmazás telepítése / hozzáadás a kezdőképernyőhöz.
-- **iPhone:** Safari → Megosztás → Főképernyőhöz adás.
-- A telefon kamerájához engedélyt kell adni.
-- A telepített alkalmazás internetkapcsolatot igényel az online játékhoz. A PWA csak a felület alapfájljait gyorsítótárazza, nem az online szobákat.
-
-Alternatíva: Docker:
-```bash
-docker build -t festomuhely .
-docker run --rm -p 8080:8080 festomuhely
-```
-
-## 4. Opcionális: külön GitHub Pages frontend
-
-A legegyszerűbb a 3. pont, de ha ragaszkodsz a korábbi GitHub Pages-módszerhez:
-
-1. Előbb futtasd a szervert egy publikus HTTPS-címen.
-2. A backend környezeti változóiban az `ALLOWED_ORIGINS` értéke legyen a GitHub Pages **originje** (például `https://sawyergames.github.io`, projektútvonal nélkül).
-3. A repository Actions Variables részében hozd létre a `PWA_API_URL` változót a backend HTTPS-címével (origin).
-4. A GitHub Pages forrásaként válaszd a GitHub Actions-t.
-5. Indítsd kézzel az „Opcionális GitHub Pages kiadás” workflow-t. A workflow csak a `public/` mappát publikálja; az eredeti rajzok és a szerverfájlok nem kerülnek a Pages weboldalra.
-6. Nyisd meg az elkészült Pages címet, és hozz létre próbaszobát.
-
-A különálló Pages konfigurációt nem telepítettük és nem teszteltük élő szolgáltatón.
-
-## 5. A V0.1.0 működése
-
-- 2–8 játékos, szerver által generált hatjegyű kód, megosztható meghívólink.
-- Saját név, emoji-avatar, szobavezető, lobby, készenlét.
-- A szerver osztja ki a különböző méretarányú, közel azonos területű téglalapokat. A teljes eredeti kép nem jut el a kliensekhez a leleplezés előtt.
-- 3 mp közös visszaszámlálás → 30 mp rajzolás → 30 mp fotózás és beolvasás.
-- Élő kamera vagy a telefon natív fotóbeviteli vezérlője. A négy papírsarok **kézi** kijelölése, perspektívakorrekció, egyszerű egységesített fehér háttér, előnézet és elfogadás.
-- A teljes kijelölt rajzfelület méretezése a csempébe, nem a tinta határa mentén. Nincs vonalillesztés, rajzjavítás vagy generatív képalkotás.
-- A szerveren a teljes közös kép PNG-ként áll össze; be nem küldött rész fehér.
-- Leleplezés (5 mp), majd az eredeti, pontszám és megrendelői reakció.
-- 3 élet, 60 ponttól sikeres megrendelés, 95 ponttól extra élet a 3-as maximumig, az előzetes szabályzat szerinti aranyjutalmak.
-- Minden harmadik sikeres rendelés után szintlépés, legfeljebb 5 szint. 30 eredeti, programozott fekete-fehér prototípus-vonalrajz.
-- A pontszámhoz közelítő, determinisztikus képhasonlósági algoritmus öt súlyozott összetevővel: felismerhetőség-közelítés, formák, elhelyezés, illeszkedés és részletek.
-- Galéria az adott szobában, eredeti/közös kép összehasonlítás, helyi PNG-mentés.
-- Explicit kilépés, szobavezető-váltás kilépéskor, visszacsatlakozás ugyanazzal a sessionnel böngészőfrissítés után.
-- Egyszeri feltöltés fordulónként; minden szerveroldali állapotváltás ellenőrzött.
-- A játék véget ér az életek elfogyásakor vagy ha az aktuális szint még fel nem használt képei elfogytak.
-
-## 6. Amit a következő verziókban kell fejleszteni
-
-- Végleges név, logó, karaktergrafikák, animációk, hangok és gazdagabb rajzkatalógus.
-- QR-kód-generálás; az első verzióban kód és meghívólink csatlakozást használ.
-- Automatikus papírszél-felismerés, világítás- és árnyékkorrekció, fizikai telefonkamerák tesztelése. A fotóinput egyes eszközökön lehetőséget ad meglévő képek kiválasztására is.
-- A pontszám **nem mesterséges intelligencián alapul**. Tényleges rajzokkal kalibrálandó, a 60-as küszöb finomítható. A `src/scoring.js` cserélhető egy szerveroldali AI-modulra.
-- A szerver memóriában tartja a szobákat és rajzokat. Újraindításkor minden szoba elveszik. Három órán át inaktív szobák törlődnek; nincs bejelentkezés, tartós mentés vagy nyilvános ranglista.
-- Nincs automatikus technikai feltöltési türelmi idő, gépi csalásfelismerés vagy automatikus host-átadás kapcsolatmegszakadáskor. A határidő után a be nem érkezett rajz üresen marad; a folyamatot a többi játékos vagy a szoba gazdája tudja folytatni, illetve új szoba indítható. Tartósan offline játékos a készenléti szakaszban blokkolhatja a játékot.
-- A jelenlegi kód prototípus, nem nagy forgalmú üzemi szolgáltatás: egyetlen szerverpéldány használható. Később adatbázis, képtárolás, tartós szobakezelés, forgalomkorlátozás, tesztelés és adatvédelmi feltételek szükségesek.
-
-## 7. Programstruktúra
-
-| Fájl/mappa | Szerep |
-| --- | --- |
-| `public/index.html`, `style.css`, `app.js` | Reszponzív, magyar nyelvű játékfelület |
-| `public/scanner.js` | Kamerás fotózás, sarokkijelölés, perspektívakorrekció |
-| `public/manifest.webmanifest`, `sw.js` | PWA és kezdőképernyős telepítés |
-| `src/server.js` | HTTP API, hitelesített szoba-műveletek, fájlkiszolgálás |
-| `src/game.js` | Játékállapot, fordulók, szabályok és jutalmak |
-| `src/images.js` | Képfelosztás, összeillesztés, PNG-mentés |
-| `src/scoring.js` | Kísérleti pontozási algoritmus |
-| `data/` | Eredeti 480 × 480 képek, szerveroldali katalógus |
-| `tools/make_art.py` | Eredeti tesztgrafikák és alkalmazásikon újragenerálása (Pillow) |
-| `test/` | Automatikus tesztek |
-| `.github/workflows/` | Tesztek futtatása és opcionális Pages-kiadás |
-
-Új képek: a katalógus jelenleg nyers szürkeárnyalatos, 480 × 480 pixeles képeket olvas (230 400 bájt/kép). A `data/catalog.json` fájlban szerepel az azonosító, cím és nehézség. A végleges illusztrációknál később külön importáló eszközt készíthetünk.
-
-## 8. Ellenőrzés
+Node.js 20+ szükséges.
 
 ```bash
-npm run check
+npm install
 npm test
+npm start
 ```
 
-A tesztek ellenőrzik a 2–8 fős felosztás teljes lefedettségét, az eredeti képpontok változatlan újraösszeillesztését, az azonos és üres képek pontozását, a perspektívakorrekciót, valamint a tényleges HTTP API-n át a külön játékosazonosítókat, a szinkronizált fordulót, a beküldést, a leleplezést, az életeket és a továbblépést. A tényleges kamerás/telepítési próba külön iPhone és Android eszközön még hátravan.
+Helyileg a játék címe: http://localhost:10000/. A webkamera/fotózás HTTPS oldalon (például Renderen) vagy localhoston támogatott. A szerver nem használ költséges külső AI- vagy adatbázis-szolgáltatást.
 
-© SawyerGames – prototípus. Végleges licenc nincs meghatározva.
+## Játékmenet
+
+- Beállítások: festőnév, magyar/angol nyelv, 30/60/90/120 másodperc, 0–100% zenehangerő. A csapatvezető rajzolási ideje érvényes az egész csapatra.
+- A csapatvezető a lapozható katalógusban kiválasztja a létszámot, majd megosztja a 4 jegyű kódot. Csak ő tudja elindítani a játékot, és csak teljes csapattal.
+- A megrendelő bemutatja a három szintet. Minden szint előtt mindenki készenlétet jelez; közös visszaszámlálás indul.
+- 1. szint: mindenki azonos véletlen képet rajzol önállóan.
+- 2. szint: a program egy véletlen portrét közel azonos területű, részletgazdagság alapján kiválasztott téglalapokra oszt. A választás a kiegyensúlyozottabb képek és felosztások közül történik; a sorrend véletlenszerű.
+- 3. szint: a megadott, létszámfüggő jelenetek egyikét választja, a játékosok a saját szereplőjük kivágott mintáját látják. Rajzaik a megadott .1 háttérre kerülnek, a szereplők eredeti helyére.
+- Az idő lejártával a minta eltűnik. Mindenki lefotózza a fehér papírra készült rajzot. A beolvasón a négy sarokkal jelöljétek ki a rajzterületet; az előnézet alapján jóváhagyható a feltöltés. A sarokkorrekció csak a fényképezés perspektíváját korrigálja. A papírfehérítés kikapcsolható. Az alkalmazás nem rajzolja át és nem generálja újra a művet.
+- Ha minden rajz megérkezett, 10 másodperces értékelési képernyők jelennek meg. A 2. és 3. szinten először a közös mű, majd a játékosok egyéni részletei kapnak pontot. A 3. szint közös pontozása a lerajzolt előtérelemekre összpontosít, nem a változatlan háttérre.
+- A pontszámokhoz az előírt megrendelő-grafika társul: 1–30 dühös, 31–60 elégedetlen, 61–80 gondolkodó, 81–100 elégedett.
+- Az utolsó képernyőn az egyéni három pont összege adja a rangsort (maximum 300). A galériában az egyéni és közös alkotások menthetők PNG-ként.
+
+## Technikai tudnivalók
+
+- Pontozás: automatikus vizuális hasonlósági prototípus, amely a fő körvonalakat, vonalakat, eloszlást és sűrűséget hasonlítja össze. Nem generatív AI és nem emberi művészeti értékelés. A valódi papírrajzokon kapott értékeket játékteszt közben érdemes finomhangolni.
+- A szobák a szerver memóriájában vannak, nincs állandó adatbázis. Szerverújraindítás/deploy esetén a futó játék nem folytatható; a nem használt szobákat a szerver idővel törli. A Render ingyenes szolgáltatás első indítása várakozással járhat.
+- A beküldött logó és ikon grafikáján a „Crazy Painters” felirat szerepel; az alkalmazás neve a manifestben és a HTML-ben „Crazy Painter”. Az eredeti képi arculatot változtatás nélkül használtuk fel.
+- A fényképfeltöltés és automatikus pontozás helyi tesztje után javasolt egy teljes, valós 2–4 telefonos próba, különösen iPhone és Android készüléken, valamint különböző megvilágítású papírlapokkal.
+
+## Fájlok
+
+- `server.js` – Node.js HTTP-kiszolgáló, API, statikus fájlok.
+- `src/game.js` – szobák, játékfázisok, időzítés, értékelés, rangsor.
+- `src/images.js` – képfelosztás, kompozitálás, pontozás, PNG előállítás.
+- `public/` – PWA, felület, kézi perspektívakorrekciós beolvasó, assetek.
+- `data/` – a játék belső képkészletei; nem nyilvános szerverútvonal.
+- `tests/game.test.js` – automatikus szerveroldali regressziós tesztek.
+
+Az eredeti grafikai elemek és zene a felhasználó által átadott Játék.zip csomagból származnak.

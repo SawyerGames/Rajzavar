@@ -1,10 +1,7 @@
 services:
   - type: web
-    name: festomuhely
-    runtime: node
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /api/health
-    envVars:
-      - key: NODE_VERSION
-        value: 22.16.0
+    name: Rajzavar
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
