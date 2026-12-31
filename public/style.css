@@ -181,3 +181,11 @@
  .patron-controls{padding-bottom:2px}
  .patron-review .patron-bubble{margin-bottom:12px;padding:10px 12px}
 }
+
+/* Quiet studio credit, below the start controls. */
+.home-actions{bottom:calc(55px + env(safe-area-inset-bottom) + 1.1dvh)}
+.home-credits{position:absolute;z-index:2;left:0;right:0;bottom:env(safe-area-inset-bottom);padding:7px 12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.12;text-align:center;color:#fff0d6;background:linear-gradient(180deg,transparent,#351d158c);font-family:Georgia,'Times New Roman',serif;text-shadow:0 1px 3px #24140e}
+.home-credits strong{font-size:.72rem;font-weight:600;letter-spacing:.07em}
+.home-credits span{font-size:.68rem}
+.home-credits small{font-size:.63rem;opacity:.85}
+@media(max-height:500px) and (orientation:landscape){.home-actions{bottom:calc(43px + env(safe-area-inset-bottom));}.home-credits{padding:3px 8px 4px;gap:1px}.home-credits strong{font-size:.67rem}.home-credits span{font-size:.63rem}.home-credits small{font-size:.59rem}}

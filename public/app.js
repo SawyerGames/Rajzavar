@@ -10,7 +10,10 @@ Object.assign(HU,{paintStartHint:'A rajzokat először külön értékeljük, ut
 Object.assign(EN,{paintStartHint:'Drawings are judged separately before coloring begins.',paintInfo:'Paint anywhere on the page. The original lines remain unchanged; the final cutout is made after coloring.',paintPreparing:'Loading the coloring workspace…',scanPaintWait:'Waiting for the other drawings, then judging and coloring.',paintWait:'Waiting for the other painters…',sketchReview:'Drawing evaluation',paintReview:'Painting evaluation',sketchScore:'Drawing',paintScore:'Painting',winner:'Congratulations!',winnerText:'You are the best painter!',scoreRule:'The level 3 score is the rounded average of the drawing and painting scores.',scanPreview:'Check the cropped drawing. The original aspect ratio is preserved.',paintRequired:'Submit the drawing first on level 3.'});
 Object.assign(HU,{welcomeText:'Köszönöm, hogy elvállaltátok a megrendeléseimet! Remélem, nagyszerű alkotásokat készítetek. Lássunk munkához!',prep1:'Az első megrendelésnél ugyanazt a képet kapjátok. Rajzoljátok le külön-külön, a lehető legpontosabban!',prep2:'Most egy közös portrét készítetek. Mindenki más részletet kap. Rajzold le a sajátodat, a végén pedig összeillesztjük őket!',prep3:'Fejezzétek be a festményemet! Mindenki egy szereplőt rajzol. Először a rajzot értékelem, utána a telefonon kiszínezhetitek. A végén a szereplők a háttérre kerülnek.',paper:'Készítsetek elő fehér papírt és rajzeszközt. Ne mutassátok meg egymásnak a rajzaitokat!',betweenSpeech:'Elkészült az alkotás! Lássuk a következő megrendelésemet.',portraitMerge:'A program eltávolítja a papír hátterét, és arányosan összeilleszti a részleteket.'});
 Object.assign(EN,{welcomeText:'Thank you for taking on my commissions! I hope you create magnificent works. Let us get to work!',prep1:'For my first commission, everyone gets the same picture. Draw it separately, as accurately as you can!',prep2:'Now we will create a portrait together. Each painter gets a different piece. Draw yours, and we will put the parts together!',prep3:'Finish my painting! Each painter draws one character. I judge the drawing first, then you can color it on your phone. Finally the characters go onto the background.',paper:'Prepare white paper and a drawing tool. Do not show your drawings to one another!',betweenSpeech:'The creation is finished! Let us move on to my next commission.',portraitMerge:'The program removes paper backgrounds and assembles the details proportionally.'});
+const APP_VERSION='2.4.0';
 const TIMES=[30,60,90,120,150,180];
+Object.assign(HU,{hostOnlyTimes:'A rajzolási és festési időt a csapat létrehozása után kizárólag a csapatvezető állíthatja be.',guestTimeInfo:'Az időket a csapatvezető állítja be.'});
+Object.assign(EN,{hostOnlyTimes:'Only the team leader can set drawing and coloring times after creating the team.',guestTimeInfo:'The team leader sets the times.'});
 const defaults={name:'',lang:'hu',seconds:30,paintSeconds:60,volume:.45,effects:.65};
 let config={...defaults};try{config={...defaults,...JSON.parse(localStorage.getItem('cp-settings')||'{}')}}catch{}
 if(!['hu','en'].includes(config.lang))config.lang='hu';if(!TIMES.includes(Number(config.seconds)))config.seconds=30;if(!TIMES.includes(Number(config.paintSeconds)))config.paintSeconds=60;config.volume=Math.max(0,Math.min(1,Number(config.volume)||0));config.effects=Math.max(0,Math.min(1,Number(config.effects)||0));
@@ -19,6 +22,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const button=(id,label,cls='')=>`<button id="${id}" type="button" class="btn ${cls}">${esc(label)}</button>`;
 const logo='<img class="top-logo" src="/assets/logo.webp" alt="Crazy Painter">';
 let session=null;try{session=JSON.parse(sessionStorage.getItem('cp-session')||'null')}catch{}
+let appBooted=false;
 let state=null,view='home',lastKey='',polling=false,online=true,clockOffset=0,toastTimer,bookIndex=0,turnTimer,scan=null,busy=false,resumeEpoch=0;
 const images=new Map();
 let paintSession=null,paintLoading=false;
@@ -34,7 +38,7 @@ function listen(id,fn){const el=document.getElementById(id);if(el)el.onclick=fn;
 function header(back,extra=''){return `<header class="topbar">${back?'<button id="back" class="back" type="button" aria-label="'+esc(t('back'))+'">‹</button>':'<div style="width:42px"></div>'}${logo}<div class="top-label">${extra}</div></header>`}
 function shell(content,{back=true,extra='',cls='',transparent=false}={}){app.innerHTML=`<section class="shell ${cls}">${header(back,extra)}<div class="network" id="network" ${online?'hidden':''}>${esc(t('network'))}</div><div class="panel ${transparent?'transparent':''} ${cls==='review-shell'?'review-panel':''}">${content}</div></section>`;}
 function show(v){view=v;lastKey='';if(v==='home')renderHome();else if(v==='mode')renderMode();else if(v==='catalog')renderCatalog();else if(v==='join')renderJoin();else if(v==='settings')renderSettings();else if(v==='game'&&state)renderState(true);}
-function renderHome(){app.innerHTML=`<section class="home"><img class="home-logo" src="/assets/logo.webp" alt="Crazy Painter"><div class="home-actions">${button('start',t('start'),'home-start')}<button id="settings" class="settings-button" aria-label="${esc(t('settings'))}" title="${esc(t('settings'))}"></button></div></section>`;listen('start',()=>{playMusic();show('mode')});listen('settings',()=>openSettings('home'));}
+function renderHome(){app.innerHTML=`<section class="home"><img class="home-logo" src="/assets/logo.webp" alt="Crazy Painter"><div class="home-actions">${button('start',t('start'),'home-start')}<button id="settings" class="settings-button" aria-label="${esc(t('settings'))}" title="${esc(t('settings'))}"></button></div><footer class="home-credits"><strong>SawyerGames</strong><span>A game by Zsolnai Tamás</span><small>v${APP_VERSION}</small></footer></section>`;listen('start',()=>{playMusic();show('mode')});listen('settings',()=>openSettings('home'));}
 let settingsBack='home',settingsCallback=null,settingsDraft=null;
 function openSettings(back,callback=null){
  settingsBack=back;settingsCallback=callback;
@@ -43,17 +47,17 @@ function openSettings(back,callback=null){
  show('settings');
 }
 function renderSettings(){
- const d=settingsDraft||{...config},room=settingsBack==='game'&&state?.phase==='lobby',disabled=room&&!host()?'disabled':'';
+ const d=settingsDraft||{...config},room=settingsBack==='game'&&state?.phase==='lobby',canSetTimes=room&&host();
  const opts=(value)=>TIMES.map(v=>`<option value="${v}" ${Number(value)===v?'selected':''}>${v} ${t('sec')}</option>`).join('');
- shell(`<h1>${t('settings')}</h1><label class="field">${t('name')}<input id="pname" maxlength="30" autocomplete="nickname" value="${esc(d.name)}" placeholder="${esc(t('namePlaceholder'))}"></label><label class="field">${t('language')}<select id="lang"><option value="hu" ${d.lang==='hu'?'selected':''}>Magyar</option><option value="en" ${d.lang==='en'?'selected':''}>English</option></select></label><div class="setting-times"><label class="field">${t('seconds')}<select id="seconds" ${disabled}>${opts(d.seconds)}</select></label><label class="field">${t('paintSeconds')}<select id="paintSeconds" ${disabled}>${opts(d.paintSeconds)}</select></label></div><p class="note">${room&&!host()?t('hostTimes'):t('timeInfo')}</p><label class="field"><span class="range-label">${t('music')} <span id="volumeValue">${Math.round(d.volume*100)}%</span></span><input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(d.volume*100)}"></label><label class="field"><span class="range-label">${t('effects')} <span id="effectsValue">${Math.round(d.effects*100)}%</span></span><input id="effects" type="range" min="0" max="100" step="5" value="${Math.round(d.effects*100)}"></label>${button('saveSettings',t('saveSettings'))}${room?'':`<p class="note">${t('installHelp')}</p>`}`);
- const capture=()=>{Object.assign(d,{name:$('#pname').value.trim().slice(0,30),seconds:Number($('#seconds').value),paintSeconds:Number($('#paintSeconds').value),volume:Number($('#volume').value)/100,effects:Number($('#effects').value)/100,lang:$('#lang').value});settingsDraft=d;};
+ shell(`<h1>${t('settings')}</h1><label class="field">${t('name')}<input id="pname" maxlength="30" autocomplete="nickname" value="${esc(d.name)}" placeholder="${esc(t('namePlaceholder'))}"></label><label class="field">${t('language')}<select id="lang"><option value="hu" ${d.lang==='hu'?'selected':''}>Magyar</option><option value="en" ${d.lang==='en'?'selected':''}>English</option></select></label>${canSetTimes?`<div class="setting-times"><label class="field">${t('seconds')}<select id="seconds">${opts(d.seconds)}</select></label><label class="field">${t('paintSeconds')}<select id="paintSeconds">${opts(d.paintSeconds)}</select></label></div><p class="note">${t('timeInfo')}</p>`:`<p class="note">${t(room?'guestTimeInfo':'hostOnlyTimes')}</p>`}<label class="field"><span class="range-label">${t('music')} <span id="volumeValue">${Math.round(d.volume*100)}%</span></span><input id="volume" type="range" min="0" max="100" step="5" value="${Math.round(d.volume*100)}"></label><label class="field"><span class="range-label">${t('effects')} <span id="effectsValue">${Math.round(d.effects*100)}%</span></span><input id="effects" type="range" min="0" max="100" step="5" value="${Math.round(d.effects*100)}"></label>${button('saveSettings',t('saveSettings'))}${room?'':`<p class="note">${t('installHelp')}</p>`}`);
+ const capture=()=>{Object.assign(d,{name:$('#pname').value.trim().slice(0,30),...(canSetTimes?{seconds:Number($('#seconds').value),paintSeconds:Number($('#paintSeconds').value)}:{}),volume:Number($('#volume').value)/100,effects:Number($('#effects').value)/100,lang:$('#lang').value});settingsDraft=d;};
  $('#volume').oninput=e=>{d.volume=Number(e.target.value)/100;$('#volumeValue').textContent=e.target.value+'%';music.volume=d.volume;if(!d.volume)music.pause();else music.play().catch(()=>{});};
  $('#effects').oninput=e=>{d.effects=Number(e.target.value)/100;$('#effectsValue').textContent=e.target.value+'%';};
  $('#effects').onchange=()=>CPSound.sound('click',d.effects);
  $('#lang').onchange=()=>{capture();config.lang=d.lang;document.documentElement.lang=d.lang;renderSettings();};
  listen('saveSettings',async()=>{
-  if(busy)return;capture();if(room){if(!d.name){toast(t('nameError'));return}busy=true;$('#saveSettings').disabled=true;try{await api(route('settings'),{name:d.name,seconds:d.seconds,paintSeconds:d.paintSeconds});}catch(e){toast(errText(e));const b=$('#saveSettings');if(b)b.disabled=false;busy=false;return;}finally{busy=false;}}
-  if(room&&!host()){d.seconds=config.seconds;d.paintSeconds=config.paintSeconds;}
+  if(busy)return;capture();if(room){if(!d.name){toast(t('nameError'));return}busy=true;$('#saveSettings').disabled=true;try{await api(route('settings'),{name:d.name,...(canSetTimes?{seconds:d.seconds,paintSeconds:d.paintSeconds}:{})});}catch(e){toast(errText(e));const b=$('#saveSettings');if(b)b.disabled=false;busy=false;return;}finally{busy=false;}}
+  if(!canSetTimes){d.seconds=config.seconds;d.paintSeconds=config.paintSeconds;}
   Object.assign(config,d);storeSettings();const cb=settingsCallback;settingsCallback=null;settingsDraft=null;show(settingsBack);if(room)poll();if(cb)cb();
  });
  listen('back',()=>{settingsCallback=null;settingsDraft=null;storeSettings();show(settingsBack);});
@@ -89,8 +93,8 @@ async function api(path,body,token){return (await request(path,body,token)).json
 const route=(op)=>'/api/rooms/'+session.code+'/'+op;
 function loadImageMemory(){try{return JSON.parse(localStorage.getItem('cp-image-memory-v23')||'null')}catch{return null}}
 function rememberImages(s){if(s.stage<1||!s.imageMemory)return;try{const value=JSON.stringify(s.imageMemory);if(localStorage.getItem('cp-image-memory-v23')!==value)localStorage.setItem('cp-image-memory-v23',value);}catch{}}
-async function createRoom(){if(busy)return;busy=true;const el=$('#choose');if(el)el.disabled=true;try{const result=await api('/api/rooms',{name:config.name,capacity:bookIndex+2,seconds:Number(config.seconds),paintSeconds:Number(config.paintSeconds),imageMemory:loadImageMemory()},null);await attach(result)}catch(e){toast(errText(e));if(el)el.disabled=false}finally{busy=false}}
-async function joinRoom(code){if(busy)return;busy=true;const el=$('#joinButton');if(el)el.disabled=true;try{const result=await api('/api/rooms/'+code+'/join',{name:config.name},null);await attach(result)}catch(e){toast(errText(e));if(el)el.disabled=false}finally{busy=false}}
+async function createRoom(){if(busy)return;busy=true;const el=$('#choose');if(el)el.disabled=true;try{if(!await ensureServer(false))return;const result=await api('/api/rooms',{name:config.name,capacity:bookIndex+2,seconds:Number(config.seconds),paintSeconds:Number(config.paintSeconds),imageMemory:loadImageMemory()},null);await attach(result)}catch(e){toast(errText(e));if(el)el.disabled=false}finally{busy=false;if(el&&el.isConnected)el.disabled=false}}
+async function joinRoom(code){if(busy)return;busy=true;const el=$('#joinButton');if(el)el.disabled=true;try{if(!await ensureServer(false))return;const result=await api('/api/rooms/'+code+'/join',{name:config.name},null);await attach(result)}catch(e){toast(errText(e));if(el)el.disabled=false}finally{busy=false;if(el&&el.isConnected)el.disabled=false}}
 async function attach(s){session=s;sessionStorage.setItem('cp-session',JSON.stringify(s));resumeEpoch++;view='game';lastKey='';state=null;scan=null;clearImages();shell(`<div class="spinner"></div><p class="sub">${t('loading')}</p>`,{back:false});await poll();}
 function clearImages(){for(const url of images.values())URL.revokeObjectURL(url);images.clear()}
 function reset(){disposePaint();resumeEpoch++;session=null;state=null;scan=null;sessionStorage.removeItem('cp-session');clearImages();show('home');}
@@ -99,7 +103,7 @@ async function poll(){if(!session||polling)return;polling=true;const epoch=resum
  catch(e){if(epoch!==resumeEpoch)return;if(e.status===401||e.status===404){toast(errText(e));reset()}else{online=false;const el=$('#network');if(el)el.hidden=false;}}
  finally{polling=false;}
 }
-setInterval(()=>{if(session)poll()},850);
+setInterval(()=>{if(appBooted&&session)poll()},850);
 function host(){return state?.hostId===state?.selfId}
 async function action(a){if(busy||!session)return;busy=true;try{await api(route('action'),{action:a});if(a==='cancel'||a==='leave'){reset();return}await poll();}catch(e){toast(errText(e));}finally{busy=false}}
 function confirmModal(message,ok){const overlay=document.createElement('div');overlay.className='overlay';overlay.innerHTML=`<div class="panel"><p>${esc(message)}</p>${button('modalYes',t('yes'))}${button('modalNo',t('no'))}</div>`;document.body.append(overlay);listen('modalNo',()=>overlay.remove());listen('modalYes',()=>{overlay.remove();ok()});}
@@ -231,6 +235,37 @@ function tick(){tickPaint();if(!state)return;const s=state,remaining=s.deadline?
  // when the next state poll has not completed yet.
  if(s.phase==='draw'&&remaining<=0){const img=$('#reference');if(img)img.remove();const area=$('.draw-area');if(area){area.style.background='#f5dfb6';area.innerHTML='<h1 style="padding:18px">'+esc(t('stop'))+'</h1>';}}
 }
+async function registerShell(){
+ if(!('serviceWorker' in navigator))return;
+ try{await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});}catch{}
+}
+async function ensureServer(initial=false){
+ const controller=new AbortController();let redirected=false;
+ const reveal=()=>CPBoot.show(config.lang,initial?null:()=>controller.abort());
+ if(initial)reveal();
+ const timer=initial?null:setTimeout(reveal,350);
+ try{
+  const health=await CPBoot.wait({signal:controller.signal,onStatus:phase=>CPBoot.status(config.lang,phase)});
+  // An installed cached shell can be older than a newly deployed server.
+  // Request the verified live shell once, not an unbounded reload loop.
+  if(health.version!==APP_VERSION){
+   const url=new URL(location.href);
+   if(url.searchParams.get('update')!==health.version){
+    redirected=true;CPBoot.show(config.lang);CPBoot.status(config.lang,'updating');registerShell();
+    location.replace('/?update='+encodeURIComponent(health.version));return null;
+   }
+  }
+  return health;
+ }catch(e){if(e.name!=='AbortError')toast(t('connectionError'));return null;}
+ finally{clearTimeout(timer);if(!redirected)CPBoot.hide();}
+}
+async function bootGame(){
+ const health=await ensureServer(true);if(!health)return;
+ registerShell();appBooted=true;
+ // Strip the update marker only after the new version has actually booted.
+ if(new URL(location.href).searchParams.get('update')===APP_VERSION){try{history.replaceState(null,'','/');}catch{}}
+ if(session){view='game';shell(`<div class="spinner"></div><p class="sub">${t('loading')}</p>`,{back:false});await poll();}
+ else renderHome();
+}
 setInterval(tick,120);
-if(session){view='game';shell(`<div class="spinner"></div><p class="sub">${t('loading')}</p>`,{back:false});poll();}else renderHome();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
+bootGame();

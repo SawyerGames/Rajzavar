@@ -54,7 +54,9 @@ test('all three levels work independently with 2, 3 and 4 players',()=>{
 test('compositing white paper does not cover background',()=>{const bg=I.white(2,2);bg.rgb.fill(100);let drawing=I.white(1,1);I.place(bg,drawing,1,1,true);assert.ok(bg.rgb.every(x=>x===100));drawing.rgb.fill(0);I.place(bg,drawing,1,1,true);assert.deepEqual([...bg.rgb.subarray(9)],[0,0,0]);});
 test('server endpoint security, PNG output, and manifest',async()=>{let now=1000;const {server}=createApp({now:()=>now});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{
-  let res=await fetch(base+'/healthz');assert.equal((await res.json()).version,'2.3.0');
+  let res=await fetch(base+'/healthz');assert.equal(res.headers.get('access-control-allow-origin'),'*');assert.equal((await res.json()).version,'2.4.0');
+  res=await fetch(base+'/');assert.equal(res.headers.get('x-crazy-painter-version'),'2.4.0');assert.match(await res.text(),/boot-screen/);
+  res=await fetch(base+'/boot.js?v=24');assert.equal(res.headers.get('x-crazy-painter-version'),'2.4.0');assert.equal(res.status,200);
   res=await fetch(base+'/manifest.webmanifest');assert.equal((await res.json()).name,'Crazy Painter');
   assert.equal((await fetch(base+'/data/solo.json')).status,404);
   const post=async(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});

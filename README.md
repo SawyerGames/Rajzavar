@@ -1,16 +1,17 @@
-# Crazy Painter – 2.3.0
+# Crazy Painter – 2.4.0
 
 A SawyerGames kooperatív, papíron rajzolós társasjátéka. Ez a kiadás 2–4 telefonos játékosnak készült, a beküldött grafikai és zenei készlettel. Magyar és angol felület. Androidon és iPhone-on böngészőből használható, PWA-ként a kezdőképernyőhöz is adható. Internetkapcsolat szükséges.
 
-## 2.3-as frissítőcsomag – a meglévő 2.2-re
+## 2.4-es frissítőcsomag – a meglévő 2.3-ra
 
 A ZIP csak az új és módosított fájlokat tartalmazza. A játék korábbi, már feltöltött `data/` teljes képkészletei és a változatlan grafikai, zenei elemek **maradjanak a repositoryban**. Ezeket nem kell újra feltölteni.
 
-Újdonságok a 2.3-ban:
-- A 2. szinten a program a fotózott papír világos hátterét eltávolítja, a megrajzolt tartalmat egyenletes méretarányban illeszti az eredeti portrérészlet helyére, és a rétegeket közös, fehér háttérre helyezi. A nyers egyéni rajz, annak pontozása és mentése nem változik. Erős árnyék, rossz megvilágítás vagy alig látható ceruzavonal esetén a háttérfelismerés és méretezés közelítő.
-- Ismétlés nélküli, véletlen sorrendű képválasztás: 20 önálló kép, mind a 30 portré, valamint külön 4/3/3 festmény a 2/3/4 fős csapatoknak. Minden készlet csak akkor indul újra, ha elfogyott; az utolsó kép nem ismétlődik rögtön. A képválasztás előzményeit a résztvevők böngészője tárolja, így ugyanazzal a csapattal a házigazda telefonját váltva is folytatható. A böngészőadatok törlésekor, teljesen új eszközön vagy másik csapat esetén eltérhet az előzmény. Nem szükséges külső adatbázis.
-- A megrendelő minden meglévő megjelenése nagy, eredeti karaktergrafikával, fehér szövegbuborékkal és semleges háttérrel jelenik meg. A köszöntés már nem sorolja fel a szinteket; mindegyik feladatot csak a saját szintje előtt magyarázza el. Az értékelési képernyőn továbbra is látható a két összehasonlított kép, az arc és a pontszám.
-- Minden 2.2-es javítás megmaradt.
+Újdonságok a 2.4-ben:
+- A már sikeresen megnyitott/telepített játék azonnal a helyben tárolt, Crazy Painter-stílusú műtermi betöltőképernyőt jeleníti meg, miközben a Render felébred. A program a valódi JSON állapotválaszt várja, nem a Render köztes HTML-oldalát. Szobanyitás és csatlakozás előtt is ellenőrzi a szerver készenlétét.
+- A legelső közvetlen Render-látogatás esetén még nincs helyben tárolt játék, és a Render saját indítóoldalát az alkalmazás nem tudja felülírni. Erre külön, opcionális, GitHub Pagesen futtatható indítóoldal készült a `docs/` mappában, amely előbb a játék arculatában várakozik, és csak működő szerverre irányít át.
+- A rajzolási és festési idő kizárólag a létrehozott csapat hostjának szobabeállításaiban választható. Más résztvevők a saját nevüket, nyelvüket és hangbeállításaikat továbbra is módosíthatják; a szerver a vendég időmódosítását figyelmen kívül hagyja.
+- A kezdőoldal alján kisméretű SawyerGames, A game by Zsolnai Tamás és aktuális verziószám felirat látható.
+- Minden 2.3-as funkció megmaradt.
 
 ### Frissítés a már meglévő Render alkalmazásra
 
@@ -20,10 +21,22 @@ A meglévő GitHub repository: https://github.com/SawyerGames/Rajzavar
 2. Nyisd meg a repositoryt, válaszd ki a `main` ágat. A repository gyökérkönyvtárába töltsd fel az új csomag **tartalmát**, az almappákkal együtt. Cseréld a meglévő, azonos nevű fájlokat. A `package.json`, `server.js`, `Dockerfile`, `public/`, `src/` és `data/` ugyanazon a gyökérszinten legyenek. A régi változatot érdemes külön ágban vagy mentésként megőrizni.
 3. Ellenőrizd a fájlokat, majd készíts commitot a `main` ágra. A készülő fájlok egyenként 25 MB alattiak.
 4. Nyisd meg a Render dashboardot (https://dashboard.render.com/), majd válaszd a meglévő **Rajzavar** webszolgáltatást. Ha az automatikus deploy be van kapcsolva, az új commit települ. Ha nincs, válaszd a **Manual Deploy → Deploy latest commit** lehetőséget. A szolgáltatásnak Docker runtime-mal a mellékelt Dockerfile-t kell használnia (Dockerfile Path: `./Dockerfile`, Root Directory üres). A `render.yaml` csak új Blueprint telepítéséhez szükséges; a meglévő szolgáltatást nem kell megszüntetni.
-5. A sikeres telepítés után ugyanaz a cím marad: **https://rajzavar.onrender.com/**. A szerver verziója ellenőrizhető a https://rajzavar.onrender.com/healthz címen, ahol `version: "2.3.0"` jelenik meg.
-6. Ha a régi felület marad, frissítsd az oldalt. Ha korábban a telefon kezdőképernyőjére telepítetted, távolítsd el a régi parancsikont, nyisd meg a címet a böngészőből, majd add hozzá ismét a kezdőképernyőhöz. Az Android/iOS esetenként gyorsítótárazza az alkalmazás nevét vagy ikonját.
+5. A sikeres telepítés után ugyanaz a cím marad: **https://rajzavar.onrender.com/**. A szerver verziója ellenőrizhető a https://rajzavar.onrender.com/healthz címen, ahol `version: "2.4.0"` jelenik meg.
+6. Ha a régi felület marad, frissítsd az oldalt, amikor a Render már működik, és várd meg a 2.4.0 verzió megjelenését. Ne töröld a böngészőadatokat: azokban van a képválasztási memória és a betöltőképernyő is.
 
 **Ne hozz létre új Render szolgáltatást, ha meg szeretnéd tartani a meglévő URL-t.**
+
+### Opcionális: saját indítóoldal az első megnyitáskor is
+
+A Render ingyenes szolgáltatása hosszabb inaktivitás után leáll, ezért közvetlenül a Render címére érkezve először a szolgáltató mutathat várakozóoldalt. A telepített játék saját gyorsítótárazott képernyője ezt a következő megnyitásoknál kiváltja. Az első megnyitás teljesen saját arculatához egyszer kell a statikus GitHub Pages indítót bekapcsolni:
+
+1. Töltsd fel a csomag teljes `docs/` mappáját is, a gyökérbe.
+2. A GitHub repositoryban nyisd meg a **Settings → Pages** menüt.
+3. **Source: Deploy from a branch**, ág: **main**, mappa: **/docs**, majd **Save**.
+4. Várd meg a Pages közzétételét. A Pages felületén megjelenő nyilvános cím várhatóan `https://sawyergames.github.io/Rajzavar/`. Ezt oszd meg az első alkalommal érkező játékosokkal. Az indítóoldal csak a Render nyilvános állapotát ellenőrzi, és utána automatikusan megnyitja a szokásos játékcímet. Sem játékosadatot, sem szobakódot nem küld a Pages oldal.
+5. A játék továbbra is a Render címén fut. A Pages csak indítóoldal, nem második játékpéldány. Ha a Pages nem érhető el a repository beállításai miatt, a Render cím és a már telepített játék továbbra is használható.
+
+A frissítés után legalább egyszer nyisd meg a játékot, amikor a Render már működik, hogy a 2.4-es helyi alkalmazásváz letöltődjön. A helyi böngészőadatok és gyorsítótár törlése esetén ismét szükséges ez az első sikeres megnyitás. A betöltőképernyő nem gyorsítja fel a Render ébredését, és nem tartja folyamatosan ébren: csak a játék megnyitásáig próbálkozik.
 
 ### Node.js beállítás (ha a szolgáltatás nem Docker runtime-mal fut)
 
@@ -47,7 +60,7 @@ Helyileg a játék címe: http://localhost:10000/. A webkamera/fotózás HTTPS o
 
 ## Játékmenet
 
-- Beállítások: festőnév, magyar/angol nyelv, 30/60/90/120/150/180 másodperc rajzolás és festés, 0–100% zene- és hangeffekthangerő. A csapatvezető rajzolási ideje érvényes az egész csapatra.
+- Beállítások: festőnév, magyar/angol nyelv, 30/60/90/120/150/180 másodperc rajzolás és festés, 0–100% zene- és hangeffekthangerő. A rajzolási és festési időt csak a csapatvezető állíthatja a létrehozott szoba beállításaiban; az egész csapatra érvényes.
 - A csapatvezető a lapozható katalógusban kiválasztja a létszámot, majd megosztja a 4 jegyű kódot. Csak ő tudja elindítani a játékot, és csak teljes csapattal.
 - A megrendelő röviden köszönti a csapatot, majd mindig az adott szint előtt ismerteti a feladatot. Minden szint előtt mindenki készenlétet jelez; közös visszaszámlálás indul.
 - 1. szint: mindenki azonos véletlen képet rajzol önállóan.
@@ -75,6 +88,8 @@ Helyileg a játék címe: http://localhost:10000/. A webkamera/fotózás HTTPS o
 - `public/painting.js` – a telefonon használható védett ecsetfelület; `public/sounds.js` – gomb- és lapozási effekt.
 - `public/` – PWA, felület, aránytartó kivágó, assetek.
 - `data/` – a játék belső képkészletei; nem nyilvános szerverútvonal.
-- `tests/game.test.js`, `tests/dialogue.test.js` – automatizált játékmenet-, képfeldolgozás- és felülettartalom-tesztek.
+- `public/boot.js`, `public/boot.css`, `public/sw.js` – a saját betöltőképernyő, szerver-készenlét, verziózott alkalmazásváz.
+- `docs/` – opcionális, a Rendertől független GitHub Pages indító.
+- `tests/game.test.js`, `tests/dialogue.test.js`, `tests/boot.test.js` – automatizált játékmenet-, képfeldolgozás-, betöltési- és felülettartalom-tesztek.
 
 Az eredeti grafikai elemek és zene a felhasználó által átadott Játék.zip csomagból származnak.
