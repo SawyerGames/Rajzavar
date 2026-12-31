@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),zlib=require('node:zlib');
-const {Game,mood}=require('../src/game'),I=require('../src/images'),P=require('../src/paint'),{createApp}=require('../server');
+const {Game,mood,adjustScore}=require('../src/game'),I=require('../src/images'),P=require('../src/paint'),{createApp}=require('../server');
 const getPlayer=(g,r,s)=>g.auth(r.code,s.token)[1];
 test('patron threshold boundaries',()=>{for(const [score,m] of [[1,'angry'],[30,'angry'],[31,'unhappy'],[60,'unhappy'],[61,'thinking'],[80,'thinking'],[81,'happy'],[100,'happy']])assert.equal(mood(score),m)});
 test('equal-area portraits cover the target with no overlap and similar detail',()=>{
@@ -27,18 +27,15 @@ test('all three levels work independently with 2, 3 and 4 players',()=>{
    now+=30000;g.tick(r);assert.equal(r.phase,'scan');assert.throws(()=>g.reference(r,p[0]),{code:'phase'});
    p.forEach((u,i)=>{let {ref}=g.part(r,u),body={w:ref.w,h:ref.h,rgb:ref.rgb.toString('base64')};
     if(i===n-1)g.submit(r,u,{blank:true});
-    else if(stage!==3)g.submit(r,u,body);
-    else{assert.throws(()=>g.submit(r,u,body),{code:'paintRequired'});
-     assert.deepEqual(g.startPaint(r,u,body),{ok:true});assert.equal(g.state(r,u).ownPaint,undefined);
-    }});
+    else g.submit(r,u,body);
+   });
    if(stage===3){
     assert.equal(r.phase,'sketchReview');assert.equal(r.sketchCards.length,n);assert.equal(r.sketchCards[0].score,100);assert.equal(p[0].scores.length,2);
-    assert.throws(()=>g.paintData(r,p[0]),{code:'phase'});
     assert.throws(()=>g.image(r,3,r.sketchCards[1].drawKey),{code:'phase'});
     for(let i=0;i<n;i++){assert.equal(r.index,i);assert.ok(g.image(r,3,r.reviews[i].drawKey).rgb.length);now+=10000;g.tick(r);}
-    assert.equal(r.phase,'paint');
-    for(let i=0;i<n-1;i++){const paint=g.paintData(r,p[i]);assert.equal(paint.deadline,now+60000);const rgba=Buffer.alloc(paint.w*paint.h*4);for(let z=0;z<rgba.length;z+=4){rgba[z]=240;rgba[z+1]=130;rgba[z+2]=60;rgba[z+3]=180;}g.paintUpdate(r,p[i],{rgba:rgba.toString('base64'),seq:1,finish:false});}
-    now+=63500;g.tick(r);
+    assert.equal(r.phase,'review');assert.equal(r.reviews[0].kind,'painted');
+    for(let i=0;i<n;i++)assert.equal(r.history.at(-1).items['p'+i+'-draw'].alpha.length,r.round.parts[i].ref.w*r.round.parts[i].ref.h);
+    assert.equal(g.state(r,p[0]).ownPaint,undefined);assert.equal(g.state(r,p[0]).paintSeconds,undefined);
    }
    assert.equal(r.phase,'review');assert.equal(r.reviews.length,n+(stage===1?0:1));
    if(stage!==3)assert.equal(p[0].scores.at(-1),100);else assert.ok(p[0].scores.at(-1)>1);
@@ -54,17 +51,17 @@ test('all three levels work independently with 2, 3 and 4 players',()=>{
 test('compositing white paper does not cover background',()=>{const bg=I.white(2,2);bg.rgb.fill(100);let drawing=I.white(1,1);I.place(bg,drawing,1,1,true);assert.ok(bg.rgb.every(x=>x===100));drawing.rgb.fill(0);I.place(bg,drawing,1,1,true);assert.deepEqual([...bg.rgb.subarray(9)],[0,0,0]);});
 test('server endpoint security, PNG output, and manifest',async()=>{let now=1000;const {server}=createApp({now:()=>now});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{
-  let res=await fetch(base+'/healthz');assert.equal(res.headers.get('access-control-allow-origin'),'*');assert.equal((await res.json()).version,'2.4.0');
-  res=await fetch(base+'/');assert.equal(res.headers.get('x-crazy-painter-version'),'2.4.0');assert.match(await res.text(),/boot-screen/);
-  res=await fetch(base+'/boot.js?v=24');assert.equal(res.headers.get('x-crazy-painter-version'),'2.4.0');assert.equal(res.status,200);
+  let res=await fetch(base+'/healthz');assert.equal(res.headers.get('access-control-allow-origin'),'*');assert.equal((await res.json()).version,'2.5.0');
+  res=await fetch(base+'/');assert.equal(res.headers.get('x-crazy-painter-version'),'2.5.0');assert.match(await res.text(),/boot-screen/);
+  res=await fetch(base+'/boot.js?v=25');assert.equal(res.headers.get('x-crazy-painter-version'),'2.5.0');assert.equal(res.status,200);
   res=await fetch(base+'/manifest.webmanifest');assert.equal((await res.json()).name,'Crazy Painter');
   assert.equal((await fetch(base+'/data/solo.json')).status,404);
   const post=async(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
   let h=await (await post('/api/rooms',{name:'A',capacity:2,seconds:30})).json(),root='/api/rooms/'+h.code;
   let p=await (await post(root+'/join',{name:'B'})).json();
-  assert.equal((await post(root+'/settings',{name:'A',seconds:30,paintSeconds:150},h.token)).status,200);
-  assert.equal((await post(root+'/settings',{name:'B2',seconds:180,paintSeconds:180},p.token)).status,200);
-  let lobby=await (await fetch(base+root+'/state',{headers:{Authorization:'Bearer '+h.token}})).json();assert.equal(lobby.seconds,30);assert.equal(lobby.paintSeconds,150);assert.equal(lobby.players[1].name,'B2');
+  assert.equal((await post(root+'/settings',{name:'A',seconds:30,strictness:'strict'},h.token)).status,200);
+  assert.equal((await post(root+'/settings',{name:'B2',seconds:180,strictness:'mild'},p.token)).status,200);
+  let lobby=await (await fetch(base+root+'/state',{headers:{Authorization:'Bearer '+h.token}})).json();assert.equal(lobby.seconds,30);assert.equal(lobby.strictness,'strict');assert.equal(lobby.players[1].name,'B2');
   assert.equal((await fetch(base+root+'/state')).status,401);
   assert.equal((await post(root+'/action',{action:'start'},h.token)).status,200);
   assert.equal((await post(root+'/action',{action:'next'},h.token)).status,200);
@@ -73,7 +70,7 @@ test('server endpoint security, PNG output, and manifest',async()=>{let now=1000
   now+=30000;assert.equal((await fetch(base+root+'/reference',{headers:{Authorization:'Bearer '+h.token}})).status,403);
   for(const s of [h,p])assert.equal((await post(root+'/submit',{blank:true},s.token)).status,200);
   res=await fetch(base+root+'/state',{headers:{Authorization:'Bearer '+h.token}});const state=await res.json();assert.equal(state.phase,'review');assert.equal(state.review.score,1);
-  // Complete the first two levels and enter the new third-level coloring API.
+  // The automatic third level needs only the ordinary submit endpoint.
   now+=20000;await post(root+'/action',{action:'next'},h.token);
   for(const s of [h,p])await post(root+'/action',{action:'ready'},s.token);
   now+=33000;for(const s of [h,p])assert.equal((await post(root+'/submit',{blank:true},s.token)).status,200);
@@ -83,25 +80,32 @@ test('server endpoint security, PNG output, and manifest',async()=>{let now=1000
   assert.equal(prep.stage,3);assert.equal(prep.phase,'scan');
   const drawing=I.white(prep.reference.w,prep.reference.h);
   for(let y=10;y<drawing.h-10;y++)for(let x=10;x<drawing.w-10;x++)if(x===10||x===drawing.w-11||y===10||y===drawing.h-11)drawing.rgb.fill(20,(y*drawing.w+x)*3,(y*drawing.w+x)*3+3);
-  const started=await post(root+'/paint-start',{w:drawing.w,h:drawing.h,rgb:drawing.rgb.toString('base64')},h.token);assert.equal(started.status,200);const paint=await started.json();
-  assert.deepEqual(paint,{ok:true});
-  assert.equal((await fetch(base+root+'/paint-data',{headers:{Authorization:'Bearer '+h.token}})).status,409);
+  assert.equal((await post(root+'/paint-start',{w:drawing.w,h:drawing.h,rgb:drawing.rgb.toString('base64')},h.token)).status,404);
+  assert.equal((await post(root+'/submit',{w:drawing.w,h:drawing.h,rgb:drawing.rgb.toString('base64')},h.token)).status,200);
   assert.equal((await post(root+'/submit',{blank:true},p.token)).status,200);
   const sketch=await (await fetch(base+root+'/state',{headers:{Authorization:'Bearer '+h.token}})).json();assert.equal(sketch.phase,'sketchReview');assert.equal(sketch.review.kind,'sketch');
   now+=20000;
-  const data=await (await fetch(base+root+'/paint-data',{headers:{Authorization:'Bearer '+h.token}})).json();assert.equal(data.deadline,now+150000);
-  assert.equal((await post(root+'/paint-update',{rgba:zlib.deflateSync(Buffer.alloc(data.w*data.h*4)).toString('base64'),encoding:'deflate',seq:1,finish:true},h.token)).status,200);
   const review=await (await fetch(base+root+'/state',{headers:{Authorization:'Bearer '+h.token}})).json();assert.equal(review.phase,'review');assert.equal(review.stage,3);
+  assert.equal((await fetch(base+root+'/paint-data',{headers:{Authorization:'Bearer '+h.token}})).status,404);
+  // Individual colored cutouts are real transparent RGBA PNGs.
+  now+=10000;
+  const pic=await fetch(base+root+'/image/3/p0-draw',{headers:{Authorization:'Bearer '+h.token}});
+  assert.equal(pic.status,200);assert.equal(Buffer.from(await pic.arrayBuffer())[25],6);
  }finally{server.close();}
 });
 
-test('lobby accepts 30–180 seconds and only the host controls shared timers',()=>{
- const g=new Game(),h=g.create({capacity:2,seconds:180,paintSeconds:150,name:'Host'}),r=g.get(h.code),b=g.join(r.code,{name:'Guest'});
- const p=r.players;assert.equal(r.seconds,180);assert.equal(r.paintSeconds,150);
- g.settings(r,p[1],{name:'Guest two',seconds:30,paintSeconds:30});assert.equal(r.seconds,180);assert.equal(r.paintSeconds,150);assert.equal(p[1].name,'Guest two');
- assert.throws(()=>g.settings(r,p[1],{name:'Host',seconds:30,paintSeconds:30}),{code:'duplicate'});
- g.settings(r,p[0],{name:'Host',seconds:150,paintSeconds:180});assert.equal(r.seconds,150);assert.equal(r.paintSeconds,180);
- assert.throws(()=>g.settings(r,p[0],{name:'Host',seconds:20,paintSeconds:60}),{code:'settings'});
+test('host controls timing and commissioner strictness; guests cannot modify either',()=>{
+ const g=new Game(),h=g.create({capacity:2,seconds:180,strictness:'strict',name:'Host'}),r=g.get(h.code);g.join(r.code,{name:'Guest'});
+ const p=r.players;assert.equal(r.seconds,180);assert.equal(r.strictness,'strict');
+ g.settings(r,p[1],{name:'Guest two',seconds:30,strictness:'mild'});assert.equal(r.seconds,180);assert.equal(r.strictness,'strict');assert.equal(p[1].name,'Guest two');
+ assert.throws(()=>g.settings(r,p[1],{name:'Host',seconds:30,strictness:'normal'}),{code:'duplicate'});
+ g.settings(r,p[0],{name:'Host',seconds:150,strictness:'mild'});assert.equal(r.seconds,150);assert.equal(r.strictness,'mild');
+ assert.throws(()=>g.settings(r,p[0],{name:'Host',seconds:20,strictness:'strict'}),{code:'settings'});
+ assert.throws(()=>g.settings(r,p[0],{name:'Host',seconds:30,strictness:'invalid'}),{code:'settings'});
+ assert.throws(()=>g.create({capacity:2,seconds:30,name:'Host',strictness:'invalid'}),{code:'settings'});
+ for(let v=1;v<=100;v++){assert.ok(adjustScore(v,'mild')>=adjustScore(v,'normal'));assert.ok(adjustScore(v,'normal')>=adjustScore(v,'strict'));assert.equal(adjustScore(v,'normal'),v);}
+ assert.ok(adjustScore(70,'mild')>70);assert.ok(adjustScore(70,'strict')<70);
+ for(const strictness of ['mild','normal','strict']){assert.equal(adjustScore(1,strictness),1);assert.equal(adjustScore(100,strictness),100);}
 });
 test('original strokes are unmodified; final cutout is opaque inside and transparent outside',()=>{
  const w=120,h=120,raw=I.white(w,h);
@@ -119,21 +123,6 @@ test('forgiving scores remain ordered for identical, approximate and blank drawi
  const ref=I.white(100,100),near=I.white(100,100),blank=I.white(100,100);
  for(let y=20;y<80;y++)for(let x=20;x<80;x++)if(x===20||x===79||y===20||y===79){ref.rgb.fill(0,(y*100+x)*3,(y*100+x)*3+3);near.rgb.fill(0,((y+2)*100+(x+3))*3,((y+2)*100+(x+3))*3+3);}
  assert.equal(I.score(ref,ref),100);assert.equal(I.score(ref,blank),1);assert.ok(I.score(ref,near)>=70);assert.ok(I.score(ref,near)<100);
-});
-
-test('each painter receives their own full coloring deadline and last draft is committed',()=>{
- let now=100;const g=new Game({now:()=>now});const h=g.create({capacity:2,seconds:30,paintSeconds:60,name:'A'}),r=g.get(h.code);g.join(r.code,{name:'B'});
- r.stage=3;g.begin(r);for(const p of r.players)g.ready(r,p);now+=33000;g.tick(r);
- assert.equal(r.phase,'scan');
- const p1=r.players[0],p2=r.players[1],make=p=>{const {ref}=g.part(r,p);return {w:ref.w,h:ref.h,rgb:ref.rgb.toString('base64')}};
- g.startPaint(r,p1,make(p1));now+=28000;g.startPaint(r,p2,make(p2));
- assert.equal(r.phase,'sketchReview');now+=20000;g.tick(r);assert.equal(r.phase,'paint');
- const a=g.paintData(r,p1);now+=28000;const b=g.paintData(r,p2);assert.equal(b.deadline-a.deadline,28000);
- const draft=Buffer.alloc(a.w*a.h*4,170);g.paintUpdate(r,p1,{rgba:zlib.deflateSync(draft).toString('base64'),encoding:'deflate',seq:2,finish:false});
- // A delayed older autosave must never replace a newer draft.
- g.paintUpdate(r,p1,{rgba:Buffer.alloc(draft.length).toString('base64'),seq:1,finish:false});assert.equal(r.paints.get(p1.id).seq,2);
- now=a.deadline+3500;g.tick(r);assert.equal(r.phase,'paint');assert.ok(r.drawings.has(p1.id));assert.ok(!r.drawings.has(p2.id));assert.equal(g.state(r,p2).ownPaint.deadline,b.deadline);
- now=b.deadline+3500;g.tick(r);assert.equal(r.phase,'review');assert.equal(r.drawings.size,2);
 });
 
 test('uncolored interiors are white despite slightly gray paper; exterior stays transparent',()=>{
@@ -190,6 +179,6 @@ test('portrait layer removes pale gray paper and scales content proportionally w
 });
 test('a perfect portrait composed from all source parts has no seams',()=>{
  const Q=require('../src/portrait'),r=I.round(2,4,I.createImageMemory()),out=I.white(r.original.w,r.original.h);
- for(const p of r.parts)Q.composePart(out,p.ref,p);
+ Q.composePortrait(out,r.parts.map(part=>({part,draw:part.ref})));
  assert.deepEqual(out.rgb,r.original.rgb);
 });

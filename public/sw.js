@@ -1,9 +1,9 @@
 'use strict';
 // A warm local shell is served immediately, even when Render is waking up.
 // The app's own startup screen checks the real health endpoint over the network.
-const APP_VERSION='2.4.0';
+const APP_VERSION='2.5.0';
 const VERSION='crazy-painter-v'+APP_VERSION;
-const CORE=['/','/boot.css?v=24','/boot.js?v=24','/style.css?v=24','/scanner.js?v=24','/painting.js?v=24','/sounds.js?v=24','/app.js?v=24','/manifest.webmanifest','/assets/logo.webp','/assets/home.webp','/assets/start.webp','/assets/button.webp','/assets/settings.webp','/assets/icon-192.png','/assets/icon-512.png','/assets/player.webp','/assets/book.webp','/assets/patron-talk.webp','/assets/patron-happy.webp','/assets/patron-thinking.webp','/assets/patron-unhappy.webp','/assets/patron-angry.webp'];
+const CORE=['/','/boot.css?v=25','/boot.js?v=25','/style.css?v=25','/scanner.js?v=25','/sounds.js?v=25','/app.js?v=25','/manifest.webmanifest','/assets/logo.webp','/assets/home.webp','/assets/start.webp','/assets/button.webp','/assets/settings.webp','/assets/icon-192.png','/assets/icon-512.png','/assets/player.webp','/assets/book.webp','/assets/patron-talk.webp','/assets/patron-happy.webp','/assets/patron-thinking.webp','/assets/patron-unhappy.webp','/assets/patron-angry.webp'];
 const expectedVersion=r=>r?.headers.get('X-Crazy-Painter-Version');
 const validGame=(r,version)=>r?.ok&&expectedVersion(r)===version;
 const validShell=r=>r?.ok&&/^\d+\.\d+\.\d+$/.test(expectedVersion(r)||'')&&/text\/html/i.test(r.headers.get('Content-Type')||'');

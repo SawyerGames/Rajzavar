@@ -23,16 +23,13 @@ function createApp(options={}){const game=new Game(options),server=http.createSe
  if(p==='/healthz'){// The public health check is safe for the optional static launcher.
  res.setHeader('Access-Control-Allow-Origin','*');return json(res,200,{ok:true,version:VERSION});}
  if(p==='/api/rooms'&&req.method==='POST')return json(res,201,game.create(await read(req,4096)));
- const m=/^\/api\/rooms\/(\d{4})\/(join|state|action|settings|reference|submit|paint-start|paint-data|paint-update|image)(?:\/(\d)\/([a-z0-9-]+))?$/.exec(p);
+ const m=/^\/api\/rooms\/(\d{4})\/(join|state|action|settings|reference|submit|image)(?:\/(\d)\/([a-z0-9-]+))?$/.exec(p);
  if(m){let [,code,op,stage,key]=m;
  if(op==='join'&&req.method==='POST')return json(res,201,game.join(code,await read(req,4096)));
  const token=(req.headers.authorization||'').replace(/^Bearer /,'');const [r,player]=game.auth(code,token);
  if(op==='state'&&req.method==='GET')return json(res,200,game.state(r,player));
  if(op==='action'&&req.method==='POST'){let b=await read(req,4096);game.action(r,player,b.action);return json(res,200,{ok:true});}
  if(op==='settings'&&req.method==='POST'){game.settings(r,player,await read(req,4096));return json(res,200,{ok:true});}
- if(op==='paint-start'&&req.method==='POST'){const b=await read(req);return json(res,200,game.startPaint(r,player,b));}
- if(op==='paint-data'&&req.method==='GET')return json(res,200,game.paintData(r,player));
- if(op==='paint-update'&&req.method==='POST'){const b=await read(req,2100000);game.paintUpdate(r,player,b);return json(res,200,{ok:true});}
  if(op==='reference'&&req.method==='GET')return picture(res,game.reference(r,player));
  if(op==='submit'&&req.method==='POST'){let b=await read(req);game.tick(r);game.submit(r,player,b);return json(res,200,{ok:true});}
  if(op==='image'&&req.method==='GET'&&stage&&key)return picture(res,game.image(r,Number(stage),key));

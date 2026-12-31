@@ -8,17 +8,34 @@ function percentile(hist,total,q){let count=0;for(let i=0;i<256;i++){count+=hist
 function paperLayer(im,reference=false){
  const {w,h,rgb}=im,n=w*h,gray=new Uint8Array(n),hist=new Uint32Array(256);
  for(let i=0;i<n;i++){const j=i*3,v=Math.round(lum(rgb[j],rgb[j+1],rgb[j+2]));gray[i]=v;hist[v]++;}
- const paper=reference?255:Math.max(145,percentile(hist,n,.9));
+ let paper=reference?255:Math.max(145,percentile(hist,n,.9)),paddedPaper=false;
+ if(!reference&&paper>=250){
+  // The crop can contain white padding around a gray photographed sheet.
+  // Find a substantial neutral, bright sheet touching that padding, rather
+  // than choosing synthetic white canvas pixels as the paper baseline.
+  const neutral=new Uint8Array(n),visited=new Uint8Array(n),queue=new Int32Array(n);
+  for(let i=0;i<n;i++){const j=i*3,v=gray[i],chroma=Math.max(rgb[j],rgb[j+1],rgb[j+2])-Math.min(rgb[j],rgb[j+1],rgb[j+2]);if(v>=155&&v<=245&&chroma<=23)neutral[i]=1;}
+  const touchesWhite=i=>{const x=i%w,y=Math.floor(i/w),isWhite=k=>gray[k]>=250;return x===0||x===w-1||y===0||y===h-1||(x>0&&isWhite(i-1))||(x<w-1&&isWhite(i+1))||(y>0&&isWhite(i-w))||(y<h-1&&isWhite(i+w));};
+  let largest=0,candidate=null;
+  for(let seed=0;seed<n;seed++){
+   if(!neutral[seed]||visited[seed])continue;
+   let head=0,tail=0,border=0;const localHist=new Uint32Array(256);
+   const visit=i=>{if(neutral[i]&&!visited[i]){visited[i]=1;queue[tail++]=i;}};visit(seed);
+   while(head<tail){const i=queue[head++],x=i%w,y=Math.floor(i/w);localHist[gray[i]]++;if(touchesWhite(i))border++;if(x>0)visit(i-1);if(x<w-1)visit(i+1);if(y>0)visit(i-w);if(y<h-1)visit(i+w);}
+   if(tail>largest&&tail>=n*.24&&border>Math.sqrt(tail)*.7){largest=tail;candidate=localHist;}
+  }
+  if(candidate){paper=Math.max(155,percentile(candidate,largest,.88));paddedPaper=true;}
+ }
  let pr=0,pg=0,pb=0,count=0;
- for(let i=0;i<n;i++)if(gray[i]>=paper-5){const j=i*3;pr+=rgb[j];pg+=rgb[j+1];pb+=rgb[j+2];count++;}
+ for(let i=0;i<n;i++)if(gray[i]>=paper-5&&(!paddedPaper||gray[i]<=paper+10)){const j=i*3;pr+=rgb[j];pg+=rgb[j+1];pb+=rgb[j+2];count++;}
  const base=reference?[255,255,255]:count?[Math.max(130,pr/count),Math.max(130,pg/count),Math.max(130,pb/count)]:[paper,paper,paper];
  const step=48,nx=Math.ceil(w/step),ny=Math.ceil(h/step),tile=new Float32Array(nx*ny).fill(1);
  if(!reference)for(let ty=0;ty<ny;ty++)for(let tx=0;tx<nx;tx++){
   const hst=new Uint32Array(256);let total=0;
-  for(let y=ty*step;y<Math.min(h,(ty+1)*step);y++)for(let x=tx*step;x<Math.min(w,(tx+1)*step);x++){hst[gray[y*w+x]]++;total++;}
+  for(let y=ty*step;y<Math.min(h,(ty+1)*step);y++)for(let x=tx*step;x<Math.min(w,(tx+1)*step);x++){const value=gray[y*w+x];if(paddedPaper&&value>=250)continue;hst[value]++;total++;}
   // Local bright-paper estimate corrects mild photographed shadows while
   // limiting the correction in dense drawn areas.
-  tile[ty*nx+tx]=clamp(percentile(hst,total,.85)/paper,.78,1.04);
+  tile[ty*nx+tx]=total?clamp(percentile(hst,total,.85)/paper,.78,1.04):1;
  }
  const clean=Buffer.alloc(n*3,255),alpha=Buffer.alloc(n);const rows=new Float64Array(h),cols=new Float64Array(w);let support=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -49,6 +66,10 @@ function composePart(dst,draw,part){
  // Perfect copies retain their exact geometry and original colors.
  const exact=draw.rgb.equals(part.ref.rgb),layer=paperLayer(draw,exact),ref=exact?layer:paperLayer(part.ref,true);
  const tf=exact?{scale:1,x:part.x,y:part.y}:registration(layer.bounds,ref.bounds,part);
+ renderLayer(dst,layer,tf);
+ return tf;
+}
+function renderLayer(dst,layer,tf){
  if(!layer.bounds)return tf;
  const {scale,x:ox,y:oy}=tf,w=layer.w,h=layer.h;
  // Inverse mapping with linear interpolation of premultiplied white ink.
@@ -67,3 +88,90 @@ function composePart(dst,draw,part){
  return tf;
 }
 module.exports={paperLayer,registration,composePart};
+
+// Joint registration: preserve each fragment's aspect ratio and original lines.
+// Align only the endpoints of actual strokes close to a shared cut. Small
+// translations are preferred to any local warp; never synthesize facial parts.
+function seam(a,b){
+ const A=a.part,B=b.part,aw=A.ref.w,ah=A.ref.h,bw=B.ref.w,bh=B.ref.h;
+ if(A.x+aw===B.x||B.x+bw===A.x){
+  const first=A.x<B.x?a:b,second=first===a?b:a,lo=Math.max(A.y,B.y),hi=Math.min(A.y+ah,B.y+bh);
+  return hi>lo?{first,second,vertical:true,at:second.part.x,lo,hi}:null;
+ }
+ if(A.y+ah===B.y||B.y+bh===A.y){
+  const first=A.y<B.y?a:b,second=first===a?b:a,lo=Math.max(A.x,B.x),hi=Math.min(A.y+ah,B.y+bh);
+  return hi>lo?{first,second,vertical:false,at:second.part.y,lo,hi}:null;
+ }
+ return null;
+}
+function seamEndpoints(piece,s,side){
+ const {layer,tf}=piece;if(!layer.bounds)return [];
+ const band=Math.min(30,Math.max(9,(s.vertical?piece.part.ref.w:piece.part.ref.h)*.14)),best=new Map();
+ const bounds=layer.bounds;
+ for(let y=bounds.y0;y<bounds.y1;y++)for(let x=bounds.x0;x<bounds.x1;x++){
+  const i=y*layer.w+x;if(layer.alpha[i]<105)continue;
+  const px=tf.x+(x+.5)*tf.scale,py=tf.y+(y+.5)*tf.scale,n=s.vertical?px:py,t=s.vertical?py:px;
+  if(t<s.lo-5||t>s.hi+5||Math.abs(n-s.at)>band)continue;
+  const key=Math.round(t),v=best.get(key),dist=Math.abs(n-s.at);
+  if(!v||dist<v.dist)best.set(key,{x:px,y:py,t,n,dist,i});
+ }
+ // Cluster neighboring rows/columns into one endpoint per crossing stroke.
+ const points=[...best.values()].sort((a,b)=>a.t-b.t),groups=[];
+ for(const point of points){const g=groups.at(-1);if(g&&point.t-g.at(-1).t<=2.1)g.push(point);else groups.push([point]);}
+ return groups.filter(g=>g.at(-1).t-g[0].t<=32).map(g=>{
+  const mid=(g[0].t+g.at(-1).t)/2;
+  const p=g.reduce((a,b)=>Math.abs(a.t-mid)+a.dist*.3<=Math.abs(b.t-mid)+b.dist*.3?a:b);
+  return {...p,thickness:clamp(g.at(-1).t-g[0].t+1,1,5),side};
+ });
+}
+function pairs(s){
+ const A=seamEndpoints(s.first,s,-1),B=seamEndpoints(s.second,s,1),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const closest=(p,list)=>list.reduce((best,q)=>!best||dist(p,q)<dist(p,best)?q:best,null);
+ return A.flatMap(a=>{const b=closest(a,B);return b&&closest(b,A)===a&&Math.abs(a.t-b.t)<=28&&dist(a,b)<=42?[[a,b]]:[];});
+}
+function stampLine(dst,a,b,layerA,layerB){
+ const len=Math.hypot(a.x-b.x,a.y-b.y);
+ // Only seal a genuinely short, mutually matched gap. Leave missing or
+ // unrelated strokes missing, rather than inventing parts of a face.
+ if(len<1||len>10)return;
+ const steps=Math.ceil(len*2),radius=Math.min(1.7,Math.max(.5,Math.min(a.thickness,b.thickness)/2));
+ for(let k=0;k<=steps;k++){
+  const t=k/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
+  for(let py=Math.floor(y-radius);py<=Math.ceil(y+radius);py++)for(let px=Math.floor(x-radius);px<=Math.ceil(x+radius);px++){
+   if(px<0||py<0||px>=dst.w||py>=dst.h||Math.hypot(px+.5-x,py+.5-y)>radius)continue;
+   const i=(py*dst.w+px)*3;
+   for(let c=0;c<3;c++)dst.rgb[i+c]=Math.min(dst.rgb[i+c],Math.round(layerA.rgb[a.i*3+c]*(1-t)+layerB.rgb[b.i*3+c]*t));
+  }
+ }
+}
+function composePortrait(dst,entries){
+ const pieces=entries.map(({draw,part})=>{
+  const exact=draw.rgb.equals(part.ref.rgb),layer=paperLayer(draw,exact),ref=exact?layer:paperLayer(part.ref,true);
+  const tf=exact?{scale:1,x:part.x,y:part.y}:registration(layer.bounds,ref.bounds,part);
+  return {part,draw,layer,tf,initial:{...tf},exact};
+ });
+ const seams=[];
+ for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){let s=seam(pieces[i],pieces[j]);if(s)seams.push(s);}
+ const median=a=>{a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||0;};
+ // A handful of simultaneous, constrained updates avoids order-dependent
+ // drift across a portrait composed from three or four pieces.
+ for(let iteration=0;iteration<3;iteration++){
+  const motions=new Map(pieces.map(p=>[p,{x:[],y:[]}]));
+  for(const s of seams){
+   if(s.first.exact&&s.second.exact)continue;
+   for(const [a,b] of pairs(s)){
+    const factor=(s.first.exact||s.second.exact) ? .82 : .48,dx=(b.x-a.x)*factor,dy=(b.y-a.y)*factor;
+    if(!s.first.exact){motions.get(s.first).x.push(dx);motions.get(s.first).y.push(dy);}
+    if(!s.second.exact){motions.get(s.second).x.push(-dx);motions.get(s.second).y.push(-dy);}
+   }
+  }
+  for(const p of pieces){const m=motions.get(p),limit=Math.min(24,Math.max(5,Math.min(p.part.ref.w,p.part.ref.h)*.10));
+   p.tf.x=clamp(p.tf.x+median(m.x),p.initial.x-limit,p.initial.x+limit);
+   p.tf.y=clamp(p.tf.y+median(m.y),p.initial.y-limit,p.initial.y+limit);
+  }
+ }
+ for(const p of pieces)renderLayer(dst,p.layer,p.tf);
+ for(const s of seams)if(!s.first.exact||!s.second.exact)for(const [a,b] of pairs(s))stampLine(dst,a,b,s.first.layer,s.second.layer);
+ return pieces.map(p=>p.tf);
+}
+module.exports.composePortrait=composePortrait;

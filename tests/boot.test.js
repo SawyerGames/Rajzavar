@@ -55,17 +55,17 @@ test('new server version can bypass an older cached shell',async()=>{
  assert.equal(await w.data.get('/').text(),'cached game');
 });
 test('worker installation only accepts assets from the correct application build',async()=>{
- const bad=mockWorker(async p=>p.endsWith('app.js?v=24')?new Response('Render loading',{headers:{'Content-Type':'text/html'}}):correct('game'));
+ const bad=mockWorker(async p=>p.endsWith('app.js?v=25')?new Response('Render loading',{headers:{'Content-Type':'text/html'}}):correct('game'));
  await assert.rejects(vm.runInContext('installShell()',bad.ctx),/Studio not ready/);assert.equal(bad.data.has('/'),false);
  const good=mockWorker(async p=>correct('game: '+p));await vm.runInContext('installShell()',good.ctx);
- assert.ok(good.data.has('/'));assert.ok(good.data.has('/boot.js?v=24'));assert.ok(good.data.has('/assets/patron-talk.webp'));
+ assert.ok(good.data.has('/'));assert.ok(good.data.has('/boot.js?v=25'));assert.ok(good.data.has('/assets/patron-talk.webp'));
 });
 test('static loading page shares the same theme and checks the public game status',()=>{
  assert.equal(js('docs/boot.js'),js('public/boot.js'));assert.equal(js('docs/boot.css'),js('public/boot.css'));
  assert.match(js('docs/index.html'),/boot-screen/);assert.match(js('docs/launch.js'),/CPBoot\.wait/);assert.match(js('docs/launch.js'),/location\.replace\(GAME\)/);
- const main=js('public/index.html');assert.match(main,/boot-screen/);assert.match(main,/boot\.js\?v=24/);
+ const main=js('public/index.html');assert.match(main,/boot-screen/);assert.match(main,/boot\.js\?v=25/);
 });
-test('only an existing room host sees both editable timers; home credits are present',()=>{
+test('catalog and host can choose strictness; only host controls time; home credits are present',()=>{
  const app={innerHTML:''},music={volume:0,paused:true,load(){},pause(){},play(){return Promise.resolve()}},fake={isConnected:true},saved=new Map(),els=new Map();
  function el(s){if(!els.has(s))els.set(s,{value:'',isConnected:true});return els.get(s);}
  const storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
@@ -74,9 +74,10 @@ test('only an existing room host sees both editable timers; home credits are pre
  let code=js('public/app.js');code=code.slice(0,code.lastIndexOf('setInterval(tick,120)'));vm.createContext(ctx);vm.runInContext(code,ctx);
  const run=script=>vm.runInContext(script,ctx);
  run('renderHome()');assert.match(app.innerHTML,/SawyerGames/);assert.match(app.innerHTML,/A game by Zsolnai Tamás/);assert.match(app.innerHTML,new RegExp('v'+version.replaceAll('.','\\.')));
- run("openSettings('home')");assert.doesNotMatch(app.innerHTML,/id="seconds"/);assert.doesNotMatch(app.innerHTML,/id="paintSeconds"/);
- run("state={phase:'lobby',selfId:'b',hostId:'a',players:[{id:'a',name:'A'},{id:'b',name:'B'}],seconds:90,paintSeconds:60};openSettings('game')");
- assert.doesNotMatch(app.innerHTML,/id="seconds"/);assert.doesNotMatch(app.innerHTML,/id="paintSeconds"/);
+ run("openSettings('home')");assert.doesNotMatch(app.innerHTML,/id="seconds"/);assert.doesNotMatch(app.innerHTML,/id="paintSeconds"/);assert.doesNotMatch(app.innerHTML,/id="strictness"/);
+ run("state={phase:'lobby',selfId:'b',hostId:'a',players:[{id:'a',name:'A'},{id:'b',name:'B'}],seconds:90,strictness:'strict'};openSettings('game')");
+ assert.doesNotMatch(app.innerHTML,/id="seconds"/);assert.doesNotMatch(app.innerHTML,/id="paintSeconds"/);assert.doesNotMatch(app.innerHTML,/id="strictness"/);
  run("state.selfId='a';openSettings('game')");
- assert.match(app.innerHTML,/id="seconds"/);assert.match(app.innerHTML,/id="paintSeconds"/);assert.match(app.innerHTML,/value="90" selected/);
+ assert.match(app.innerHTML,/id="seconds"/);assert.doesNotMatch(app.innerHTML,/id="paintSeconds"/);assert.match(app.innerHTML,/id="strictness"/);assert.match(app.innerHTML,/value="strict" selected/);assert.match(app.innerHTML,/value="90" selected/);
+ run('renderCatalog()');assert.match(app.innerHTML,/id="strictness"/);assert.match(app.innerHTML,/Enyhe/);assert.match(app.innerHTML,/Normális/);assert.match(app.innerHTML,/Szigorú/);
 });
