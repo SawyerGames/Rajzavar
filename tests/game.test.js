@@ -54,7 +54,7 @@ test('all three levels work independently with 2, 3 and 4 players',()=>{
 test('compositing white paper does not cover background',()=>{const bg=I.white(2,2);bg.rgb.fill(100);let drawing=I.white(1,1);I.place(bg,drawing,1,1,true);assert.ok(bg.rgb.every(x=>x===100));drawing.rgb.fill(0);I.place(bg,drawing,1,1,true);assert.deepEqual([...bg.rgb.subarray(9)],[0,0,0]);});
 test('server endpoint security, PNG output, and manifest',async()=>{let now=1000;const {server}=createApp({now:()=>now});await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  try{
-  let res=await fetch(base+'/healthz');assert.equal((await res.json()).version,'2.2.0');
+  let res=await fetch(base+'/healthz');assert.equal((await res.json()).version,'2.3.0');
   res=await fetch(base+'/manifest.webmanifest');assert.equal((await res.json()).name,'Crazy Painter');
   assert.equal((await fetch(base+'/data/solo.json')).status,404);
   const post=async(path,body,token)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
@@ -149,4 +149,45 @@ test('painted evaluation rewards matching colors, while the drawing score is sep
  const ref=I.white(100,100),correct=I.white(100,100),wrong=I.white(100,100);
  for(let y=20;y<80;y++)for(let x=20;x<80;x++){const i=(y*100+x)*3;ref.rgb.set([210,45,36],i);correct.rgb.set([205,50,45],i);wrong.rgb.set([35,92,230],i);}
  assert.equal(I.scorePainted(ref,ref),100);assert.ok(I.scorePainted(ref,correct)>I.scorePainted(ref,wrong));assert.equal(I.scorePainted(ref,I.white(100,100)),1);
+});
+
+test('every deck uses all eligible images before repeating, including all 30 portraits',()=>{
+ const memory=I.createImageMemory();
+ for(const [key,count] of [['solo',20],['portrait',30],['scene2',4],['scene3',3],['scene4',3]]){
+  const first=Array.from({length:count},()=>I.nextImage(key,memory));assert.equal(new Set(first).size,count);
+  // Serialize and restore the same memory as the phone does across reloads/deploys.
+  const restored=I.createImageMemory(JSON.parse(JSON.stringify(memory))),next=I.nextImage(key,restored);
+  assert.notEqual(next,first.at(-1));assert.equal(restored[key].seen.length,1);
+  const second=[next,...Array.from({length:count-1},()=>I.nextImage(key,restored))];assert.equal(new Set(second).size,count);
+ }
+ const clean=I.createImageMemory({solo:{seen:['31','31','not-an-id',1],last:'bad'}});assert.deepEqual(clean.solo,{seen:['31'],last:null});
+ const all=I.createImageMemory();const ids=new Set();
+ for(let i=0;i<30;i++)ids.add(I.round(2,2+i%3,all).id);
+ assert.equal(ids.size,30);
+});
+test('image memory is shared with the team and persists through a fresh server instance',()=>{
+ let g=new Game(),h=g.create({capacity:2,name:'A',seconds:30}),r=g.get(h.code);g.join(r.code,{name:'B'});
+ r.stage=1;g.begin(r);const first=r.round.id,memory=JSON.parse(JSON.stringify(g.state(r,r.players[1]).imageMemory));assert.deepEqual(memory.solo.seen,[first]);
+ g=new Game();h=g.create({capacity:2,name:'B',seconds:30,imageMemory:memory});r=g.get(h.code);g.join(r.code,{name:'A'});r.stage=1;g.begin(r);
+ assert.notEqual(r.round.id,first);assert.equal(r.imageMemory.solo.seen.length,2);
+});
+test('portrait layer removes pale gray paper and scales content proportionally without altering the scan',()=>{
+ const Q=require('../src/portrait'),ref=I.white(100,120),draw=I.white(100,120);
+ // Lightly tinted paper and a significantly smaller, displaced drawing.
+ for(let i=0;i<draw.rgb.length;i+=3)draw.rgb.set([236,231,224],i);
+ const rect=(im,x,y,w,h,rgb)=>{for(let k=y;k<y+h;k++)for(let j=x;j<x+w;j++)im.rgb.set(rgb,(k*im.w+j)*3)};
+ rect(ref,20,30,60,60,[0,0,0]);rect(draw,40,50,30,30,[0,0,0]);
+ const original=Buffer.from(draw.rgb),out=I.white(180,160),part={x:35,y:15,ref};
+ const layer=Q.paperLayer(draw);assert.equal(layer.alpha[0],0);assert.ok(layer.alpha[60*100+50]>240);
+ const transform=Q.composePart(out,draw,part);
+ assert.ok(Math.abs(transform.scale-2)<.15);assert.deepEqual(draw.rgb,original);
+ assert.ok(out.rgb[(60*out.w+75)*3]<25);assert.equal(out.rgb[(5*out.w+5)*3],255);
+ const visible=Q.paperLayer(out,true).bounds;assert.ok(Math.abs(visible.w-visible.h)<=1);assert.ok(Math.abs(visible.w-60)<4);
+ // A second overlapping blank sheet does not wipe the first painter's strokes.
+ const blank=I.white(100,120);blank.rgb.fill(233);const before=Buffer.from(out.rgb);Q.composePart(out,blank,part);assert.deepEqual(out.rgb,before);
+});
+test('a perfect portrait composed from all source parts has no seams',()=>{
+ const Q=require('../src/portrait'),r=I.round(2,4,I.createImageMemory()),out=I.white(r.original.w,r.original.h);
+ for(const p of r.parts)Q.composePart(out,p.ref,p);
+ assert.deepEqual(out.rgb,r.original.rgb);
 });

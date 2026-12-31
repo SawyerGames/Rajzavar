@@ -71,12 +71,34 @@ function makeLayouts(w,h,n){
 }
 function complexityMap(im){const g=resizeGray(im,im.w,im.h),map=new Float32Array(im.w*im.h),p=new Float64Array((im.w+1)*(im.h+1));for(let y=0;y<im.h;y++)for(let x=0;x<im.w;x++){let i=y*im.w+x;const dx=Math.abs(g[i]-g[y*im.w+Math.min(x+1,im.w-1)]),dy=Math.abs(g[i]-g[Math.min(y+1,im.h-1)*im.w+x]);map[i]=Math.min(1,(dx+dy)*6)+.12*Math.max(0,(.96-g[i])*1.5);let q=(y+1)*(im.w+1)+x+1;p[q]=map[i]+p[q-1]+p[q-im.w-1]-p[q-im.w-2];}return r=>{let s=im.w+1,a=r.y*s+r.x,b=(r.y+r.h)*s+r.x;return (p[b+r.w]-p[b]-p[a+r.w]+p[a])/(r.w*r.h)};}
 const catalog={solo:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/solo.json'))),portraits:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/portraits.json'))),scenes:JSON.parse(fs.readFileSync(path.join(__dirname,'../data/scenes.json')))};
-const pick=xs=>xs[Math.floor(Math.random()*xs.length)];
+
 const balanced=new Map();
 function portraitCandidates(n){if(balanced.has(n))return balanced.get(n);let list=catalog.portraits.map(p=>{const im=unpack(p),m=complexityMap(im);const layouts=makeLayouts(im.w,im.h,n).map(parts=>{const v=parts.map(m),avg=v.reduce((s,x)=>s+x,0)/n;return {parts,balance:Math.min(...v)/(Math.max(...v)||1)-.2*(Math.max(...v)-Math.min(...v))/(avg||1)};}).sort((a,b)=>b.balance-a.balance);return {p,...layouts[0]};}).sort((a,b)=>b.balance-a.balance);balanced.set(n,list);return list}
 function shuffle(xs){const a=[...xs];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function round(stage,n){if(stage===1){const x=pick(catalog.solo),im=unpack(x);return {original:im,parts:Array.from({length:n},()=>({x:0,y:0,ref:im}))};}
- if(stage===2){const choices=portraitCandidates(n),qualified=choices.filter(x=>x.balance>=.55),{p,parts}=pick(qualified.length>=8?qualified:choices.slice(0,8));const original=unpack(p);return {original,parts:shuffle(parts.map(r=>({...r,ref:crop(original,r.x,r.y,r.w,r.h)})))};}
- const x=pick(catalog.scenes.filter(s=>s.n===n));return {original:unpack(x.original),bg:unpack(x.bg),parts:shuffle(x.parts.map(p=>({x:p.x,y:p.y,hu:p.hu,en:p.en,ref:unpack(p)})))};
+// A shuffled deck is exhausted before a new cycle starts; on rollover
+// the last image cannot immediately repeat. Separate decks for level 3 sizes.
+// Only validated catalog IDs are saved; no references or image bytes are public.
+const poolIds={solo:catalog.solo.map(x=>String(x.id)),portrait:catalog.portraits.map(x=>String(x.id))};
+for(const n of [2,3,4])poolIds['scene'+n]=catalog.scenes.filter(s=>s.n===n).map(x=>String(x.id));
+function createImageMemory(input){
+ const out={};
+ for(const [key,ids] of Object.entries(poolIds)){
+  const d=input?.[key],seen=Array.isArray(d?.seen)?[...new Set(d.seen.filter(x=>typeof x==='string'&&ids.includes(x)))]:[];
+  out[key]={seen,last:typeof d?.last==='string'&&ids.includes(d.last)?d.last:null};
+ }
+ return out;
 }
-module.exports={W,H,white,crop,place,copy,png,score,scorePainted,round,makeLayouts,portraitCandidates};
+const defaultMemory=createImageMemory();
+function nextImage(key,memory=defaultMemory,random=Math.random){
+ const ids=poolIds[key],deck=memory[key];
+ let available=ids.filter(id=>!deck.seen.includes(id));
+ if(!available.length){deck.seen=[];available=ids.length>1?ids.filter(id=>id!==deck.last):ids.slice();}
+ const id=available[Math.min(available.length-1,Math.floor(random()*available.length))];
+ deck.seen.push(id);deck.last=id;return id;
+}
+function round(stage,n,memory=defaultMemory){
+ if(stage===1){const id=nextImage('solo',memory),x=catalog.solo.find(p=>String(p.id)===id),im=unpack(x);return {id,original:im,parts:Array.from({length:n},()=>({x:0,y:0,ref:im}))};}
+ if(stage===2){const id=nextImage('portrait',memory),{p,parts}=portraitCandidates(n).find(x=>String(x.p.id)===id),original=unpack(p);return {id,original,parts:shuffle(parts.map(r=>({...r,ref:crop(original,r.x,r.y,r.w,r.h)})))};}
+ const id=nextImage('scene'+n,memory),x=catalog.scenes.find(s=>s.n===n&&String(s.id)===id);return {id,original:unpack(x.original),bg:unpack(x.bg),parts:shuffle(x.parts.map(p=>({x:p.x,y:p.y,hu:p.hu,en:p.en,ref:unpack(p)})))};
+}
+module.exports={W,H,white,crop,place,copy,png,score,scorePainted,round,makeLayouts,portraitCandidates,createImageMemory,nextImage};

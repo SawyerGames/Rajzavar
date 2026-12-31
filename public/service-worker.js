@@ -1,5 +1,5 @@
-const VERSION='crazy-painter-v2.2.0';
-const CORE=['/','/style.css?v=22','/scanner.js?v=22','/painting.js?v=22','/sounds.js?v=22','/app.js?v=22','/manifest.webmanifest','/assets/logo.webp','/assets/home.webp','/assets/start.webp','/assets/button.webp','/assets/settings.webp','/assets/icon-192.png','/assets/icon-512.png','/assets/player.webp','/assets/book.webp'];
+const VERSION='crazy-painter-v2.3.0';
+const CORE=['/','/style.css?v=23','/scanner.js?v=23','/painting.js?v=23','/sounds.js?v=23','/app.js?v=23','/manifest.webmanifest','/assets/logo.webp','/assets/home.webp','/assets/start.webp','/assets/button.webp','/assets/settings.webp','/assets/icon-192.png','/assets/icon-512.png','/assets/player.webp','/assets/book.webp','/assets/patron-talk.webp','/assets/patron-happy.webp','/assets/patron-thinking.webp','/assets/patron-unhappy.webp','/assets/patron-angry.webp'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(VERSION);await Promise.all(CORE.map(async p=>{try{await c.add(new Request(p,{cache:'reload'}));}catch{}}));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key!==VERSION)await caches.delete(key);await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{const r=event.request,u=new URL(r.url);if(u.origin!==location.origin||r.method!=='GET'||u.pathname.startsWith('/api/')||u.pathname==='/healthz'||u.pathname.endsWith('.mp3'))return;

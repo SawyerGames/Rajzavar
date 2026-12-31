@@ -1,5 +1,5 @@
 'use strict';
-const crypto=require('node:crypto'), zlib=require('node:zlib'), I=require('./images'), P=require('./paint');
+const crypto=require('node:crypto'), zlib=require('node:zlib'), I=require('./images'), P=require('./paint'), Portrait=require('./portrait');
 const TIMES=[30,60,90,120,150,180];
 const PAINT_GRACE=3500;
 const randomId=()=>crypto.randomBytes(12).toString('hex');
@@ -7,16 +7,16 @@ const mood=s=>s<=30?'angry':s<=60?'unhappy':s<=80?'thinking':'happy';
 class GameError extends Error{constructor(status,code){super(code);this.status=status;this.code=code;}}
 const fail=(s,c)=>{throw new GameError(s,c)};
 class Game{
- constructor({now=Date.now,reviewMs=10000,countdownMs=3000}={}){this.rooms=new Map();this.now=now;this.reviewMs=reviewMs;this.countdownMs=countdownMs;}
+ constructor({now=Date.now,reviewMs=10000,countdownMs=3000}={}){this.rooms=new Map();this.imageMemory=I.createImageMemory();this.now=now;this.reviewMs=reviewMs;this.countdownMs=countdownMs;}
  cleanName(name){if(typeof name!=='string')fail(400,'name');let n=name.trim().slice(0,30);if(!n)fail(400,'name');return n;}
  player(name){return {id:randomId(),token:crypto.randomBytes(24).toString('hex'),name:this.cleanName(name),scores:[]}}
  create(body){const n=Number(body.capacity),seconds=Number(body.seconds),paintSeconds=Number(body.paintSeconds??60);if(![2,3,4].includes(n)||!TIMES.includes(seconds)||!TIMES.includes(paintSeconds))fail(400,'settings');if(this.rooms.size>=30)fail(503,'busy');let code;do{code=String(crypto.randomInt(1000,10000));}while(this.rooms.has(code));
- const host=this.player(body.name),r={code,capacity:n,seconds,paintSeconds,host:host.id,players:[host],phase:'lobby',stage:0,round:null,ready:new Set(),drawings:new Map(),paints:new Map(),reviews:[],history:[],created:this.now(),touched:this.now(),deadline:null,index:0};this.rooms.set(code,r);return {code,token:host.token,id:host.id};}
+ const host=this.player(body.name),r={code,capacity:n,seconds,paintSeconds,imageMemory:body.imageMemory&&typeof body.imageMemory==='object'?I.createImageMemory(body.imageMemory):this.imageMemory,host:host.id,players:[host],phase:'lobby',stage:0,round:null,ready:new Set(),drawings:new Map(),paints:new Map(),reviews:[],history:[],created:this.now(),touched:this.now(),deadline:null,index:0};this.rooms.set(code,r);return {code,token:host.token,id:host.id};}
  get(code){const r=this.rooms.get(code);if(!r)fail(404,'room');return r}
  join(code,body){const r=this.get(code);if(r.phase!=='lobby')fail(409,'started');if(r.players.length>=r.capacity)fail(409,'full');const p=this.player(body.name);if(r.players.some(u=>u.name.toLocaleLowerCase()===p.name.toLocaleLowerCase()))fail(409,'duplicate');r.players.push(p);r.touched=this.now();return {code,token:p.token,id:p.id}}
  auth(code,token){const r=this.get(code),p=r.players.find(p=>p.token===token);if(!p)fail(401,'session');r.touched=this.now();this.tick(r);return [r,p];}
  requireHost(r,p){if(r.host!==p.id)fail(403,'host');}
- begin(r){r.round=I.round(r.stage,r.capacity);r.phase='prep';r.deadline=null;r.ready=new Set();r.drawings=new Map();r.paints=new Map();r.sketches=new Map();r.sketchItems={};r.sketchCards=[];r.paintGateDeadline=null;r.reviews=[];r.index=0;}
+ begin(r){r.round=I.round(r.stage,r.capacity,r.imageMemory);r.phase='prep';r.deadline=null;r.ready=new Set();r.drawings=new Map();r.paints=new Map();r.sketches=new Map();r.sketchItems={};r.sketchCards=[];r.paintGateDeadline=null;r.reviews=[];r.index=0;}
  tick(r){const t=this.now();
  if(r.phase==='countdown'&&t>=r.deadline){r.phase='draw';r.deadline+=r.seconds*1000;}
  if(r.phase==='draw'&&t>=r.deadline){r.phase='scan';r.deadline=null;}
@@ -99,7 +99,7 @@ class Game{
  for(let i=0;i<r.players.length;i++){let p=r.players[i],part=round.parts[i],draw=r.drawings.get(p.id),score=s===3?I.scorePainted(part.ref,draw):I.score(part.ref,draw);if(s===3){p.paintScore=score;p.scores.push(Math.round((p.sketchScore+score)/2));}else p.scores.push(score);
  const k='p'+i,refKey=k+'-ref',drawKey=k+'-draw';items[refKey]=part.ref;items[drawKey]=draw;
  individual.push({type:'individual',...(s===3?{kind:'painted',sketchScore:p.sketchScore}:{}),player:p.name,playerId:p.id,hu:part.hu||null,en:part.en||null,score,mood:mood(score),refKey,drawKey});
- if(s===2)I.place(combined,draw,part.x,part.y);
+ if(s===2)Portrait.composePart(combined,draw,part);
  if(s===3){I.place(combined,draw,part.x,part.y,true);I.place(fgOriginal,part.ref,part.x,part.y,true);I.place(fgDraw,draw,part.x,part.y,true);}
  }
  let cards=[],gallery=[];
@@ -120,6 +120,7 @@ class Game{
  if(r.round&&['prep','countdown','draw','scan'].includes(r.phase)){const ref=r.round.parts[self].ref;base.reference={w:ref.w,h:ref.h};if(r.phase==='draw'){base.reference.hu=r.round.parts[self].hu||null;base.reference.en=r.round.parts[self].en||null;}}
  if(r.phase==='paint'&&r.paints.has(p.id)&&!r.drawings.has(p.id))base.ownPaint={deadline:r.paints.get(p.id).deadline};
  if(['review','sketchReview'].includes(r.phase))Object.assign(base,{review:r.reviews[r.index],reviewIndex:r.index,reviewTotal:r.reviews.length});
+ if(r.stage>0||r.host===p.id)base.imageMemory=r.imageMemory;
  if(r.phase==='final'){base.ranking=r.players.map(p=>({id:p.id,name:p.name,scores:p.scores,sketchScore:p.sketchScore,paintScore:p.paintScore,total:p.scores.reduce((a,b)=>a+b,0)})).sort((a,b)=>b.total-a.total);base.gallery=r.history.flatMap(h=>h.gallery.map(c=>({...c,stage:h.stage})));}
  return base;}
  sweep(){const now=this.now();for(const [code,r] of this.rooms){if(now-r.touched>6*60*60*1000)this.rooms.delete(code);else this.tick(r);}}
