@@ -55,15 +55,15 @@ test('new server version can bypass an older cached shell',async()=>{
  assert.equal(await w.data.get('/').text(),'cached game');
 });
 test('worker installation only accepts assets from the correct application build',async()=>{
- const bad=mockWorker(async p=>p.endsWith('app.js?v=25')?new Response('Render loading',{headers:{'Content-Type':'text/html'}}):correct('game'));
+ const bad=mockWorker(async p=>p.endsWith('app.js?v=26')?new Response('Render loading',{headers:{'Content-Type':'text/html'}}):correct('game'));
  await assert.rejects(vm.runInContext('installShell()',bad.ctx),/Studio not ready/);assert.equal(bad.data.has('/'),false);
  const good=mockWorker(async p=>correct('game: '+p));await vm.runInContext('installShell()',good.ctx);
- assert.ok(good.data.has('/'));assert.ok(good.data.has('/boot.js?v=25'));assert.ok(good.data.has('/assets/patron-talk.webp'));
+ assert.ok(good.data.has('/'));assert.ok(good.data.has('/boot.js?v=26'));assert.ok(good.data.has('/assets/patron-talk.webp'));
 });
 test('static loading page shares the same theme and checks the public game status',()=>{
  assert.equal(js('docs/boot.js'),js('public/boot.js'));assert.equal(js('docs/boot.css'),js('public/boot.css'));
  assert.match(js('docs/index.html'),/boot-screen/);assert.match(js('docs/launch.js'),/CPBoot\.wait/);assert.match(js('docs/launch.js'),/location\.replace\(GAME\)/);
- const main=js('public/index.html');assert.match(main,/boot-screen/);assert.match(main,/boot\.js\?v=25/);
+ const main=js('public/index.html');assert.match(main,/boot-screen/);assert.match(main,/boot\.js\?v=26/);
 });
 test('catalog and host can choose strictness; only host controls time; home credits are present',()=>{
  const app={innerHTML:''},music={volume:0,paused:true,load(){},pause(){},play(){return Promise.resolve()}},fake={isConnected:true},saved=new Map(),els=new Map();

@@ -3,7 +3,7 @@ const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
 const {Game,GameError}=require('./src/game'),{png}=require('./src/images');
 const publicDir=path.join(__dirname,'public');
 const VERSION=require('./package.json').version;
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
+const mime={'.ttf':'font/ttf','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.mp3':'audio/mpeg','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json'};
 function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(body))}
 function read(req,max=1100000){return new Promise((resolve,reject)=>{let n=0,buf=[],tooLarge=false;req.on('data',d=>{n+=d.length;if(n>max)tooLarge=true;else if(!tooLarge)buf.push(d)});req.on('end',()=>{if(tooLarge)return reject(new GameError(413,'image'));try{resolve(JSON.parse(Buffer.concat(buf).toString()||'{}'))}catch{reject(new GameError(400,'invalid'))}});req.on('error',reject);});}
 function picture(res,im){const b=png(im);res.writeHead(200,{'Content-Type':'image/png','Content-Length':b.length,'Cache-Control':'private, no-store'});res.end(b)}

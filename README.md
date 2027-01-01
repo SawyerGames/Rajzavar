@@ -1,96 +1,106 @@
-# Crazy Painter – 2.5.0
+# Crazy Painter v2.6.0
 
-A SawyerGames kooperatív, papíron rajzolós társasjátéka. Ez a kiadás 2–4 telefonos játékosnak készült, a beküldött grafikai és zenei készlettel. Magyar és angol felület. Androidon és iPhone-on böngészőből használható, PWA-ként a kezdőképernyőhöz is adható. Internetkapcsolat szükséges.
+**SawyerGames · A game by Zsolnai Tamás**
 
-## 2.5-ös frissítőcsomag – a meglévő 2.4-re
+Közös rajzjáték 2–4 festőnek. Mindenki saját telefonról csatlakozik. Készítsetek elő fehér papírt, ceruzát és megfelelő fényt a fotózáshoz. A felület magyarul és angolul használható.
 
-A ZIP csak az új és módosított fájlokat tartalmazza. A játék korábbi, már feltöltött `data/` teljes képkészletei és a változatlan grafikai, zenei elemek **maradjanak a repositoryban**. Ezeket nem kell újra feltölteni.
+## Kis méretű GitHub-kiadás
 
-Újdonságok a 2.5-ben:
-- Nyíl nélküli szövegbuborék, a megrendelő jobbról úszik be és balra távozik. A kattintás utáni váltás kivárja a kilépő animációt.
-- A 2. szinten a rajzok papírháttere automatikusan eltűnik. Az illesztés aránytartó méretezéssel és a találkozó vonalak alapján végzett kismértékű eltolással készül. Csak a közeli, párosítható rövid vonalhézagokat zárja le a játék; az eredeti egyéni rajzok nem módosulnak.
-- A lapfehérítő jelölő és a kézi festőfelület kikerült. A 3. szintre ugyanúgy kell beküldeni a rajzot, mint az első két szintre. A nyers rajz értékelése után automatikusan megjelenik az elkészült színes alkotás.
-- A szerver a rajzrészletek saját körvonalai alapján elkülöníti a festhető területeket, az eredeti szereplőhöz illő színpalettával kiszínezi őket, és áttetsző PNG-ként a megrendelés hátterére illeszti. Kizárólag egységes méretezés és eltolás történik; nem változtatja meg külön a megrajzolt arcvonásokat, testrészeket. A referencia kész részleteit nem másolja át. Ez algoritmikus, nem generatív színezés: hiányos, szétcsúszott vagy rosszul fotózott körvonalaknál nem garantálható a művészi stílus, a pontos szín vagy az összes illesztés.
-- A csapat toborzásakor a katalógus alatt kiválasztható a megrendelő szigorúsága: Enyhe, Normális (a 2.4 pontozásával azonos skála), Szigorú. A csapatvezető a lobbyban is módosíthatja; a szerver minden játékosra és szintre ugyanazt alkalmazza. A tökéletes és üres rajz 100, illetve 1 pont marad.
-- A verziózott műtermi betöltőképernyő, a korábbi grafikák, a képválasztási memória, a hangok, a győztes animáció és a kezdőoldali készítői feliratok megmaradtak.
+Az alábbi két csomag közül egyet válassz. Ha bizonytalan vagy a korábbi verzióban, válaszd a Teljes csomagot. Ha a 2.5.0 már hiánytalanul a tárolóban van, a Frissites csomag elegendő. Mindkét csomag a 2.6.0-s játékot adja.
 
-### Frissítés a már meglévő Render alkalmazásra
+A tömörített képkatalógus megőrzi az összes feladványt és képméretet. A JPEG-tömörítés miatt a színek, az apró képrészletek és egyes pontszámok kis mértékben eltérhetnek. A fehér háttérhez külön veszteségmentes maszk tartozik. A szerver a régi képkatalógusokat is olvassa. A beépített dekóder a src/vendor/jpeg-js mappában van a licencekkel együtt. A játékban szóló zene változatlan. A korábbi, használaton kívüli music.mp3 nincs a csomagban. A játékosok beküldött rajzainak feldolgozása változatlan maradt.
 
-A meglévő GitHub repository: https://github.com/SawyerGames/Rajzavar
+- A **Teljes** ZIP önálló projekt. Tartalmazza a játékszervert, a telefonos alkalmazást, a teljes képkészletet, a zenét, az ikonokat, a telepítési fájlokat és a teszteket.
+- A **Frissites** ZIP a 2.5.0-s projektre másolható. A már meglévő képeket, háttérzenét és a korábbi adatkészleteket hagyd a helyükön. A teljes csomag tartalmazza a frissítést is.
 
-1. A ZIP-et bontsd ki. **Ne a ZIP-et töltsd fel!** A kibontott mappában találod a program fájljait.
-2. Nyisd meg a repositoryt, válaszd ki a `main` ágat. A repository gyökérkönyvtárába töltsd fel az új csomag **tartalmát**, az almappákkal együtt. Cseréld a meglévő, azonos nevű fájlokat. A `package.json`, `server.js`, `Dockerfile`, `public/`, `src/` és `data/` ugyanazon a gyökérszinten legyenek. A régi változatot érdemes külön ágban vagy mentésként megőrizni.
-3. Ellenőrizd a fájlokat, majd készíts commitot a `main` ágra. A készülő fájlok egyenként 25 MB alattiak.
-4. Nyisd meg a Render dashboardot (https://dashboard.render.com/), majd válaszd a meglévő **Rajzavar** webszolgáltatást. Ha az automatikus deploy be van kapcsolva, az új commit települ. Ha nincs, válaszd a **Manual Deploy → Deploy latest commit** lehetőséget. A szolgáltatásnak Docker runtime-mal a mellékelt Dockerfile-t kell használnia (Dockerfile Path: `./Dockerfile`, Root Directory üres). A `render.yaml` csak új Blueprint telepítéséhez szükséges; a meglévő szolgáltatást nem kell megszüntetni.
-5. A sikeres telepítés után ugyanaz a cím marad: **https://rajzavar.onrender.com/**. A szerver verziója ellenőrizhető a https://rajzavar.onrender.com/healthz címen, ahol `version: "2.5.0"` jelenik meg.
-6. Ha a régi felület marad, frissítsd az oldalt, amikor a Render már működik, és várd meg a 2.5.0 verzió megjelenését. Ne töröld a böngészőadatokat: azokban van a képválasztási memória és a betöltőképernyő is.
+A játékhoz futó szerver szükséges. A `public/index.html` közvetlen megnyitása önmagában nem indít szervert.
 
-**Ne hozz létre új Render szolgáltatást, ha meg szeretnéd tartani a meglévő URL-t.**
+## Gyors próba számítógépen
 
-### Opcionális: saját indítóoldal az első megnyitáskor is
+1. Bontsd ki a teljes csomagot egy mappába. Ha még nincs Node.js a gépen, a [Node.js oldaláról](https://nodejs.org/) telepíts legalább 20-as verziót. A mellékelt Dockerfile a 22-es verziót használja.
+2. Windows alatt kattints duplán az `INDITAS.cmd` fájlra. Ezt követően hagyd nyitva a terminált a próba végéig. Más rendszeren ugyanebben a mappában futtasd a `node src/local.js` parancsot.
+3. A terminálban kiírt helyi címet nyisd meg két külön böngészőlapon. Az egyik lapon hozz létre kétfős csapatot, a másik lapon csatlakozz a négyjegyű kóddal, egy másik néven. Ha az első név megjelenik, a fogaskerékkel írd át. Új lapot nyiss, a futó játék lapjának megkettőzése átviheti a meglévő munkamenetet.
+4. Próba közben a **Kép kiválasztása** gombbal helyi fotót is használhatsz. A leállításhoz nyomj Ctrl+C-t a terminálban.
 
-A Render ingyenes szolgáltatása hosszabb inaktivitás után leáll, ezért közvetlenül a Render címére érkezve először a szolgáltató mutathat várakozóoldalt. A telepített játék saját gyorsítótárazott képernyője ezt a következő megnyitásoknál kiváltja. Az első megnyitás teljesen saját arculatához egyszer kell a statikus GitHub Pages indítót bekapcsolni:
+A gyors próba csak az adott gépen érhető el. A telefonos csatlakozáshoz használd az alábbi webes telepítést.
 
-1. Töltsd fel a csomag teljes `docs/` mappáját is, a gyökérbe.
-2. A GitHub repositoryban nyisd meg a **Settings → Pages** menüt.
-3. **Source: Deploy from a branch**, ág: **main**, mappa: **/docs**, majd **Save**.
-4. Várd meg a Pages közzétételét. A Pages felületén megjelenő nyilvános cím várhatóan `https://sawyergames.github.io/Rajzavar/`. Ezt oszd meg az első alkalommal érkező játékosokkal. Az indítóoldal csak a Render nyilvános állapotát ellenőrzi, és utána automatikusan megnyitja a szokásos játékcímet. Sem játékosadatot, sem szobakódot nem küld a Pages oldal.
-5. A játék továbbra is a Render címén fut. A Pages csak indítóoldal, nem második játékpéldány. Ha a Pages nem érhető el a repository beállításai miatt, a Render cím és a már telepített játék továbbra is használható.
+## Frissítés a GitHubon és a Renderen
 
-A frissítés után legalább egyszer nyisd meg a játékot, amikor a Render már működik, hogy a 2.5-ös helyi alkalmazásváz letöltődjön. A helyi böngészőadatok és gyorsítótár törlése esetén ismét szükséges ez az első sikeres megnyitás. A betöltőképernyő nem gyorsítja fel a Render ébredését, és nem tartja folyamatosan ébren: csak a játék megnyitásáig próbálkozik.
+1. Bontsd ki az egyik ZIP-et. A meglévő 2.5.0-s projekthez elég a kisebb frissítés. Ha másik verzióról indulsz, használd a teljes csomagot.
+2. Nyisd meg a [SawyerGames/Rajzavar tárolót](https://github.com/SawyerGames/Rajzavar), a `main` ágon az **Add file → Upload files** menüpontot.
+3. A kibontott mappa **tartalmát** húzd be egyszerre, az almappákkal együtt. A feltöltést a tároló legfelső szintjén kezdd. Ha a meglévő tárolót frissíted, tartsd meg a többi fájlt. A `server.js`, `package.json`, `Dockerfile`, `data/`, `public/` és `src/` a projekt gyökerébe tartozik. Kerüld a külső csomagmappa vagy a ZIP feltöltését. Ellenőrizd, hogy a `src/vendor/jpeg-js/decoder.js`, a `data/museum.json` és a `public/assets/medals-v26.webp` is a megfelelő útvonalon van.
+4. A **Commit changes** gombbal mentsd a módosítást. Ha a Render automatikus telepítése aktív, várd meg, amíg az új kiadás él. Kézi indításhoz a [Render irányítópultján](https://dashboard.render.com/) a már meglévő Rajzavar szolgáltatáson válaszd a **Manual Deploy → Deploy latest commit** műveletet.
+5. Ellenőrizd a [szerver verzióját](https://rajzavar.onrender.com/healthz). Az új kiadásban a `version` értéke `2.6.0`. Nyisd meg a [játékot](https://rajzavar.onrender.com/), majd ellenőrizd a főképernyő alján a verziószámot is. A korábban telepített alkalmazást elég bezárni, majd internetkapcsolattal újra megnyitni.
+6. Androidon a Chrome menüjében keresd a telepítést vagy a kezdőképernyőhöz adást. iPhone-on a Safariban a Megosztás menüből válaszd a kezdőképernyőhöz adást. A többjátékos menethez aktív internetkapcsolat kell.
 
-### Node.js beállítás (ha a szolgáltatás nem Docker runtime-mal fut)
+A Render szolgáltatás maradhat Docker környezetben, üres gyökérkönyvtár-beállítással és `./Dockerfile` elérési úttal. Node környezetben a build parancs `npm ci`, az indítóparancs `npm start`. A kiszolgáló a `PORT` környezeti változót használja, ennek hiányában az 10000-es portot. Az állapotellenőrzés útvonala `/healthz`.
 
-- Runtime: Node
-- Build command: `npm install`
-- Start command: `npm start`
-- Health check path: `/healthz`
-- Port: a Render által adott `PORT` környezeti változó automatikusan használatba kerül.
+### Saját betöltőképernyő
 
-## Helyi teszt
+A helyben gyorsítótárazott játék az első sikeres megnyitást követően a saját betöltőképernyőjét jelenítheti meg. Ha a szolgáltató az első látogatáskor még ébreszti a szervert, a közvetlen Render-címen előbb a szolgáltató képernyője jelenhet meg.
 
-Node.js 20+ szükséges.
+A külön indítólaphoz a teljes `docs/` mappa szükséges. GitHub Pages alatt a **Settings → Pages → Deploy from a branch** részen válaszd a `main` ágat és a `/docs` mappát. Az ott kapott címet lehet megosztani a játékosokkal. Az indító a nyilvános szerverállapotot ellenőrzi, és az alkalmazás készenlétekor átirányít a játékhoz. Más szervercím használatakor írd át a `docs/launch.js` fájlban a `GAME` értékét is.
 
-```bash
-npm install
-npm test
-npm start
-```
+## A játék menete
 
-Helyileg a játék címe: http://localhost:10000/. A webkamera/fotózás HTTPS oldalon (például Renderen) vagy localhoston támogatott. A szerver nem használ költséges külső AI- vagy adatbázis-szolgáltatást.
+A **Játék indítása → Csapat toborzása** útvonalon lapozd a létszámkatalógust. A könyv alatt választható a játékmód és a megrendelő szigorúsága. Mondd meg a csapatnak a négyjegyű kódot. A többi festő a **Csapathoz csatlakozás** gombbal léphet be.
 
-## Játékmenet
+Kizárólag a csapatvezető állíthatja a játékmódot, az időt és a szigorúságot a váró fogaskerekével. A rajzolási idő 30, 60, 90, 120, 150 vagy 180 másodperc. Mindenki a saját nevét, nyelvét és hangerejét állíthatja. A böngésző az első érintésig visszatarthatja a háttérzenét.
 
-- Beállítások: festőnév, magyar/angol nyelv, 30/60/90/120/150/180 másodperc rajzolás, 0–100% zene- és hangeffekthangerő. A rajzolási időt és a szigorúságot csak a csapatvezető állíthatja a létrehozott szoba beállításaiban; az egész csapatra érvényes.
-- A csapatvezető a lapozható katalógusban kiválasztja a létszámot és a szigorúságot, majd megosztja a 4 jegyű kódot. Csak ő tudja elindítani a játékot, és csak teljes csapattal.
-- A megrendelő röviden köszönti a csapatot, majd mindig az adott szint előtt ismerteti a feladatot. Minden szint előtt mindenki készenlétet jelez; közös visszaszámlálás indul.
-- 1. szint: mindenki azonos véletlen képet rajzol önállóan.
-- 2. szint: a program egy véletlen portrét közel azonos területű, részletgazdagság alapján kiválasztott téglalapokra oszt. Mind a 30 portré sorra kerül, minden képhez a legkiegyensúlyozottabb felosztást választja a játék; a sorrend véletlenszerű. A megrajzolt részleteket a papír háttere nélkül, aránytartó méretezéssel, az érintkező vonalak igazításával és a rövid vonalhézagok lezárásával illeszti közös fehér háttérre.
-- 3. szint: a megadott, létszámfüggő jelenetek egyikét választja, a játékosok a saját szereplőjük kivágott mintáját látják. A feltöltött rajzok automatikusan kiszínezve, áttetsző háttérrel kerülnek a megadott .1 háttérre, a szereplők eredeti helyére.
-- Az idő lejártával a minta eltűnik. Mindenki lefotózza a fehér papírra készült rajzot. A beolvasón a négy sarokkal jelöljétek ki a rajzterületet; az előnézet alapján jóváhagyható a feltöltés. A négy pont csak kivágást jelöl; nincs perspektívakorrekció, a rajz mindkét tengelyen azonos arányban kerül a képhelyre. A fehérítés nem választható. A kivágott eredeti fotó megmarad, a papír hátterének eltávolítása a közös alkotások összeállításánál automatikus.
-- Ha minden rajz megérkezett, 10 másodperces értékelési képernyők jelennek meg. A 2. szinten a közös mű és az egyéni részletek kapnak pontot. A 3. szinten először minden nyers rajz 10 másodperces külön értékelést kap, majd a játék megjeleníti az automatikusan kiszínezett közös festményt és az egyéni színes részleteket is értékeli a megrendelő. A 3. szint közös pontozása a lerajzolt előtérelemekre összpontosít, nem a változatlan háttérre.
-- A pontszámokhoz az előírt megrendelő-grafika társul: 1–30 dühös, 31–60 elégedetlen, 61–80 gondolkodó, 81–100 elégedett.
-- Az utolsó képernyőn az egyéni három szint összege adja a rangsort (maximum 300); a harmadik szint értéke a két külön pont kerekített átlaga. A győztes (holtversenyben minden első helyezett) hat másodperces gratulációt, konfettit és tűzijátékot lát a saját telefonján. A galériában az egyéni és közös alkotások menthetők PNG-ként.
+| Játékmód | Szabály |
+| --- | --- |
+| Klasszikus | Három megrendelés a választott rajzolási idővel. |
+| Vakfestő | A minta 10 másodpercig látható. Utána külön indul a teljes rajzolási idő, és a szerver lezárja a mintát. |
+| Fordított világ | A minta 180 fokkal elfordítva jelenik meg. Rajzolj a helyes irányban. A zsűri az eredeti állású képpel vet össze. |
+| Remekmű vagy katasztrófa | Az első két fordulóban híres alkotás és portré érkezik a múzeumi gyűjteményből. A fináléban a játék saját, rétegekre bontott jelenete következik. |
+| Időnyomás | Az első szinten a teljes idő, a másodikon a 75 százaléka, a harmadikon a fele áll rendelkezésre, egész másodpercre kerekítve. 60 másodpercről indulva 60, 45, majd 30 másodpercet kaptok. |
+
+Csak a csapatvezető indíthatja a teljes létszámú játékot. A megrendelő minden szint előtt elmondja az aktuális feladatot. Ha mindenki készen áll, a közös visszaszámlálás három másodperc.
+
+1. **Önálló remekmű.** Mindenki külön rajzolja le ugyanazt a mintát.
+2. **Közös portré.** A szerver közel azonos méretű, lehetőség szerint hasonló részletességű darabokat oszt ki. Csak a saját részletedet látod. A kész rajzok papírhátterét eltávolítja, a vonalakat arányosan igazítja és a rövid, párosítható hézagokat finoman összeköti egy közös fehér lapon.
+3. **A nagy festmény.** Mindenki saját szereplőt kap. A nyers vázlatot a megrendelő külön értékeli. A játék a rajz zárt területeit a mintából vett színekkel, fényekkel, árnyékokkal és finom ecsetnyomokkal tölti ki. A háttérre illesztés egyenletes méretezéssel történik. A kézi kifestés továbbra is ki van kapcsolva.
+
+Idő lejártakor tedd le a ceruzát. Felülről fotózz, lehetőleg egyenletes fényben. A négy arany fogóponttal kerítsd körbe a rajzot. Az előnézetben láthatod a vágást. A kivágás megtartja a képarányt. A rajzok csak a közös leleplezéskor láthatók a többieknek. A képernyőn egy-egy értékelésre 10 másodperc jut. A keretre koppintva nagyíthatsz. A képtárban a játék végén korlátlanul válthatsz a minta és az alkotás között, amíg a szoba él.
+
+## Pontozás és díjak
+
+A megrendelő a körvonalakat, a ceruzavonalak elhelyezkedését, a részletek sűrűségét és a színes alkotásnál a színeket is összeveti. Az Enyhe, Normális és Szigorú fokozat ugyanazt a hasonlósági eredményt más görbével értékeli. Az üres lap 1 pont. A 3. szint egyéni eredménye a vázlat és a színes változat pontjának kerekített átlaga. Az egyéni rangsor a három szint összege alapján készül, legfeljebb 300 ponttal. A közös festménynél csak az előtér számít.
+
+A négy hangulathoz egyenként 30 kétnyelvű szöveg tartozik. A megrendelő 1–30 pont között dühös, 31–60 között elégedetlen, 61–80 között töpreng, 81–100 között elégedett. A szobán belül mindenki ugyanazt a reakciót kapja a saját nyelvén.
+
+- **Az év festője** kapta a legtöbb pontot összesen.
+- **A portrékirály** készítette a legmagasabbra értékelt portrérészletet.
+- **A legkreatívabb művész** díját az első szinten a vonalirányok, tónusok és a térkitöltés változatossága alapján osztja ki a játék. Ez játékos különdíj.
+- **A legnagyobb művészeti katasztrófa** a legalacsonyabb, 1 pont fölötti egyéni szinteredményhez jár.
+- **A legjobb csapatalkotás** a két közös munka közül a magasabbra értékelt kép.
+
+Holtversenyben minden érintett megkapja a díjat. Az első helyezettek hat másodperces, bezárható tűzijátékot kapnak. Üres beküldésért nem jár egyéni díj.
+
+A **Képtár** fülön egyenként mentheted a képeket. A **Plakát** fülön kiválaszthatod a közös portrét vagy a nagy festményt. Az 1080 × 1350 képpontos PNG tartalmazza az eredetit, a csapat alkotását, a közös pontot, a játékosneveket és az összpontokat. A telefon saját megosztási lehetősége akkor jelenik meg, ha a böngésző támogatja a fájlmegosztást. A mentés külön is elérhető.
 
 ## Technikai tudnivalók
 
-- Pontozás: automatikus vizuális hasonlósági prototípus, amely a fő körvonalakat, vonalakat, eloszlást és sűrűséget hasonlítja össze. Nem generatív AI és nem emberi művészeti értékelés. A valódi papírrajzokon kapott értékeket játékteszt közben érdemes finomhangolni.
-- A szobák a szerver memóriájában vannak, nincs állandó adatbázis. Szerverújraindítás/deploy esetén a futó játék nem folytatható; a nem használt szobákat a szerver idővel törli. A Render ingyenes szolgáltatás első indítása várakozással járhat.
-- A beküldött logó és ikon grafikáján a „Crazy Painters” felirat szerepel; az alkalmazás neve a manifestben és a HTML-ben „Crazy Painter”. Az eredeti képi arculatot változtatás nélkül használtuk fel.
-- A fényképfeltöltés és automatikus pontozás helyi tesztje után javasolt egy teljes, valós 2–4 telefonos próba, különösen iPhone és Android készüléken, valamint különböző megvilágítású papírlapokkal.
+- A képfeldolgozás és a pontozás a saját Node.js-szerveren fut. A plakát a böngészőben készül. A játékhoz nincs külső képgenerálás, fizetős AI-hívás, API-kulcs, adatbázis vagy külön telepítendő programkönyvtár. A tárhely és az adatforgalom a saját szolgáltatói csomagodtól függ.
+- A feldolgozás szabályalapú. A nyitott vonalakat, erős árnyékokat, rosszul vágott lapokat vagy egymástól nagyon eltérő arányokat időnként félreértheti. Az eredeti fotó a telefonon marad, a kivágott és átméretezett képpontok a szobát kezelő szerverre kerülnek.
+- A szobák a szerver memóriájában élnek. Újratelepítéskor vagy újraindításkor elvesznek. Egy szerverfolyamat legfeljebb 30 szobát enged. Ez felső korlát, nem terhelési garancia. A lezárt kiállítás az utolsó kilépéskor vagy 30 perc inaktivitás után megszűnik. Más inaktív szobák 6 óra után járnak le. Mentsd a képeket kilépés előtt.
+- A képválasztás külön kezeli az egyéni, portré-, múzeumi és létszámfüggő jelenetkészleteket. Az adott pakli összes lapja sorra kerül a következő keverés előtt. A csapatvezető böngészőjében tárolt előzmény induláskor átkerül a szobába, a csapat tagjai a saját készülékükre is elmentik. A helyi böngészőadatok törlésekor ez az előzmény is elveszik.
+- A játék neve Crazy Painter. A korábban beküldött grafikai logón a Crazy Painters felirat látható. A sorozat meglévő illusztrációi és zenéje a korábban átadott játékanyagból származnak. A 2.6.0 hat új díj- és múzeumikonja a `public/assets/medals-v26.webp` képen található. A Lora betűkészlet licencét a `public/assets/lora-OFL.txt` tartalmazza.
+- A hibakereséshez futtasd az `npm test` parancsot a projektmappában. A `server.js` tartalmazza a HTTP-kiszolgálót, a `src/` mappa a játékmenetet, képfeldolgozást és díjazást, a `public/` mappa a böngészős felületet, a `data/` mappa a szerver képanyagát.
 
-## Fájlok
+## Múzeumi források
 
-- `server.js` – Node.js HTTP-kiszolgáló, API, statikus fájlok.
-- `src/game.js` – szobák, játékfázisok, időzítés, értékelés, rangsor.
-- `src/images.js` – képfelosztás, kompozitálás, pontozás, PNG előállítás.
-- `src/portrait.js` – a 2. szint papírháttér-eltávolítása, arányos igazítás, illesztési pontok és rövid varratok zárása.
-- `src/paint.js` – szerveroldali körvonal- és sziluettfelismerés; `src/colorize.js` – automatikus színezés és áttetsző karakterkivágás.
-- `public/sounds.js` – gomb- és lapozási effekt. A régi `public/painting.js` már nincs betöltve, és a régi festő API nem érhető el.
-- `public/` – PWA, felület, aránytartó kivágó, assetek.
-- `data/` – a játék belső képkészletei; nem nyilvános szerverútvonal.
-- `public/boot.js`, `public/boot.css`, `public/sw.js` – a saját betöltőképernyő, szerver-készenlét, verziózott alkalmazásváz.
-- `docs/` – opcionális, a Rendertől független GitHub Pages indító.
-- `tests/game.test.js`, `tests/dialogue.test.js`, `tests/boot.test.js`, `tests/automatic-art.test.js` – automatizált játékmenet-, képfeldolgozás-, betöltési- és felülettartalom-tesztek.
+A 20 alaprajz, 30 portré és 10 jelenet mellé a The Metropolitan Museum of Art nyílt gyűjteményének 11 közkincsként jelölt reprodukciója került a `data/museum.json` állományba. A fájl a festő, a műcím, a készítési idő és az eredeti műtárgyoldal adatait is tartalmazza. A játék a saját szerveréről szolgálja ki a képeket. Az adatlapot a képtárban megnyitott mű alatti hivatkozással érheted el.
 
-Az eredeti grafikai elemek és zene a felhasználó által átadott Játék.zip csomagból származnak.
+
+- John Singer Sargent – [Madame X](https://www.metmuseum.org/art/collection/search/12127), 1883–84
+- Paul Cézanne – [Csendélet almákkal és körtékkel](https://www.metmuseum.org/art/collection/search/435883), ca. 1891–92
+- Vincent van Gogh – [Napraforgók](https://www.metmuseum.org/art/collection/search/436524), 1887
+- Vincent van Gogh – [Íriszek](https://www.metmuseum.org/art/collection/search/436528), 1890
+- Vincent van Gogh – [Az arles-i nő](https://www.metmuseum.org/art/collection/search/436529), 1888–89
+- Vincent van Gogh – [Önarckép szalmakalapban](https://www.metmuseum.org/art/collection/search/436532), 1887
+- Vincent van Gogh – [Cipők](https://www.metmuseum.org/art/collection/search/436533), 1888
+- Vincent van Gogh – [Búzamező ciprusokkal](https://www.metmuseum.org/art/collection/search/436535), 1889
+- Rembrandt – [Önarckép](https://www.metmuseum.org/art/collection/search/437397), 1660
+- Auguste Renoir – [A tengerparton](https://www.metmuseum.org/art/collection/search/437430), 1883
+- Johannes Vermeer – [Fiatal nő vizeskancsóval](https://www.metmuseum.org/art/collection/search/437881), ca. 1662

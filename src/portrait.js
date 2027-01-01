@@ -29,7 +29,7 @@ function paperLayer(im,reference=false){
  let pr=0,pg=0,pb=0,count=0;
  for(let i=0;i<n;i++)if(gray[i]>=paper-5&&(!paddedPaper||gray[i]<=paper+10)){const j=i*3;pr+=rgb[j];pg+=rgb[j+1];pb+=rgb[j+2];count++;}
  const base=reference?[255,255,255]:count?[Math.max(130,pr/count),Math.max(130,pg/count),Math.max(130,pb/count)]:[paper,paper,paper];
- const step=48,nx=Math.ceil(w/step),ny=Math.ceil(h/step),tile=new Float32Array(nx*ny).fill(1);
+ const step=clamp(Math.round(Math.min(w,h)/9),16,40),nx=Math.ceil(w/step),ny=Math.ceil(h/step),tile=new Float32Array(nx*ny).fill(1);
  if(!reference)for(let ty=0;ty<ny;ty++)for(let tx=0;tx<nx;tx++){
   const hst=new Uint32Array(256);let total=0;
   for(let y=ty*step;y<Math.min(h,(ty+1)*step);y++)for(let x=tx*step;x<Math.min(w,(tx+1)*step);x++){const value=gray[y*w+x];if(paddedPaper&&value>=250)continue;hst[value]++;total++;}
@@ -41,11 +41,18 @@ function paperLayer(im,reference=false){
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const i=y*w+x,j=i*3,fx=clamp(x/step-.5,0,nx-1),fy=clamp(y/step-.5,0,ny-1),x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(nx-1,x0+1),y1=Math.min(ny-1,y0+1),u=fx-x0,v=fy-y0;
   const local=(tile[y0*nx+x0]*(1-u)+tile[y0*nx+x1]*u)*(1-v)+(tile[y1*nx+x0]*(1-u)+tile[y1*nx+x1]*u)*v;
-  const q=[0,1,2].map(c=>clamp(rgb[j+c]*255/(base[c]*local),0,255)),dark=255-Math.min(...q);
+  // Near-white cast correction follows both light falloff and hue.
+  const q0=clamp(rgb[j]*255/(base[0]*local),0,255),q1=clamp(rgb[j+1]*255/(base[1]*local),0,255),q2=clamp(rgb[j+2]*255/(base[2]*local),0,255);
+  const dark=255-Math.min(q0,q1,q2);
   // Light paper and scanners' white borders are entirely transparent.
   const a=reference?dark:clamp((dark-13)*255/242,0,255);
   alpha[i]=Math.round(a);
-  for(let c=0;c<3;c++)clean[j+c]=dark?Math.round(255-(255-q[c])*a/dark):255;
+  if(a>0){
+   const f=a/dark;
+   clean[j]=Math.round(255-(255-q0)*f);
+   clean[j+1]=Math.round(255-(255-q1)*f);
+   clean[j+2]=Math.round(255-(255-q2)*f);
+  }
   if(a>24){const weight=Math.min(1,a/85);rows[y]+=weight;cols[x]+=weight;support+=weight;}
  }
  // Ignore very isolated dust or specks for placement only, not for rendering.
@@ -109,7 +116,10 @@ function seamEndpoints(piece,s,side){
  const band=Math.min(30,Math.max(9,(s.vertical?piece.part.ref.w:piece.part.ref.h)*.14)),best=new Map();
  const bounds=layer.bounds;
  for(let y=bounds.y0;y<bounds.y1;y++)for(let x=bounds.x0;x<bounds.x1;x++){
-  const i=y*layer.w+x;if(layer.alpha[i]<105)continue;
+  const i=y*layer.w+x;if(layer.alpha[i]<40)continue;
+  // A pale graphite line should register as a seam, isolated noise should not.
+  if(layer.alpha[i]<105&&!(layer.alpha[i-1]>38||layer.alpha[i+1]>38||
+     layer.alpha[i-layer.w]>38||layer.alpha[i+layer.w]>38))continue;
   const px=tf.x+(x+.5)*tf.scale,py=tf.y+(y+.5)*tf.scale,n=s.vertical?px:py,t=s.vertical?py:px;
   if(t<s.lo-5||t>s.hi+5||Math.abs(n-s.at)>band)continue;
   const key=Math.round(t),v=best.get(key),dist=Math.abs(n-s.at);
@@ -119,9 +129,13 @@ function seamEndpoints(piece,s,side){
  const points=[...best.values()].sort((a,b)=>a.t-b.t),groups=[];
  for(const point of points){const g=groups.at(-1);if(g&&point.t-g.at(-1).t<=2.1)g.push(point);else groups.push([point]);}
  return groups.filter(g=>g.at(-1).t-g[0].t<=32).map(g=>{
-  const mid=(g[0].t+g.at(-1).t)/2;
-  const p=g.reduce((a,b)=>Math.abs(a.t-mid)+a.dist*.3<=Math.abs(b.t-mid)+b.dist*.3?a:b);
-  return {...p,thickness:clamp(g.at(-1).t-g[0].t+1,1,5),side};
+  // A diagonal line has many pixels inside the search band. The
+  // crossing is at the tip of the line, not at the middle of that band.
+  const nearest=Math.min(...g.map(q=>q.dist));
+  const edge=g.filter(p=>p.dist<=nearest+1.25);
+  const mid=(edge[0].t+edge.at(-1).t)/2;
+  const p=edge.reduce((a,b)=>Math.abs(a.t-mid)+a.dist*.3<=Math.abs(b.t-mid)+b.dist*.3?a:b);
+  return {...p,thickness:clamp(edge.at(-1).t-edge[0].t+1,1,5),side};
  });
 }
 function pairs(s){
@@ -133,7 +147,7 @@ function stampLine(dst,a,b,layerA,layerB){
  const len=Math.hypot(a.x-b.x,a.y-b.y);
  // Only seal a genuinely short, mutually matched gap. Leave missing or
  // unrelated strokes missing, rather than inventing parts of a face.
- if(len<1||len>10)return;
+ if(len<1||len>10||a.n>b.n+1)return;
  const steps=Math.ceil(len*2),radius=Math.min(1.7,Math.max(.5,Math.min(a.thickness,b.thickness)/2));
  for(let k=0;k<=steps;k++){
   const t=k/steps,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
@@ -152,7 +166,11 @@ function composePortrait(dst,entries){
  });
  const seams=[];
  for(let i=0;i<pieces.length;i++)for(let j=i+1;j<pieces.length;j++){let s=seam(pieces[i],pieces[j]);if(s)seams.push(s);}
- const median=a=>{a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||0;};
+ const median=a=>{
+  if(!a.length)return 0;
+  a.sort((x,y)=>x-y);
+  return (a[(a.length-1)>>1]+a[a.length>>1])/2;
+ };
  // A handful of simultaneous, constrained updates avoids order-dependent
  // drift across a portrait composed from three or four pieces.
  for(let iteration=0;iteration<3;iteration++){
@@ -170,7 +188,15 @@ function composePortrait(dst,entries){
    p.tf.y=clamp(p.tf.y+median(m.y),p.initial.y-limit,p.initial.y+limit);
   }
  }
- for(const p of pieces)renderLayer(dst,p.layer,p.tf);
+ // Guard the outside border when seam alignment nudges a piece.
+ for(const p of pieces){
+  const b=p.layer.bounds,t=p.tf;
+  if(b&&!p.exact){
+   if(b.w*t.scale<=dst.w)t.x=clamp(t.x,-b.x0*t.scale,dst.w-b.x1*t.scale);
+   if(b.h*t.scale<=dst.h)t.y=clamp(t.y,-b.y0*t.scale,dst.h-b.y1*t.scale);
+  }
+  renderLayer(dst,p.layer,t);
+ }
  for(const s of seams)if(!s.first.exact||!s.second.exact)for(const [a,b] of pairs(s))stampLine(dst,a,b,s.first.layer,s.second.layer);
  return pieces.map(p=>p.tf);
 }

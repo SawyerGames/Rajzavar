@@ -1,0 +1,3 @@
+jpeg-js v0.4.4 – https://github.com/jpeg-js/jpeg-js
+lib/decoder.js (unmodified). This local decoder is used for bundled assets only.
+See LICENSE.txt and Apache-2.0.txt for licensing terms.

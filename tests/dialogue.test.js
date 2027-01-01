@@ -10,7 +10,7 @@ test('dialogue markup uses a shared large character and speech bubble in each ph
  let code=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');
  // Omit boot initialization, but execute the production renderer declarations.
  code=code.slice(0,code.lastIndexOf('setInterval(tick,120)'));
- vm.createContext(ctx);vm.runInContext(code,ctx);
+ vm.createContext(ctx);for(const file of ['quotes.js','salon.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',file),'utf8'),ctx);vm.runInContext(code,ctx);
  const run=script=>vm.runInContext(script,ctx);
  run(`state={stage:1,selfId:'a',hostId:'a',capacity:2,players:[{id:'a',name:'A',ready:false},{id:'b',name:'B',ready:false}],reference:{w:384,h:512},seconds:30,strictness:"normal"}; session={code:'1234'};renderWelcome();`);
  assert.match(app.innerHTML,/patron-bubble/);assert.doesNotMatch(app.innerHTML,/speech-tail/);assert.match(app.innerHTML,/patron-talk\.webp/);assert.doesNotMatch(app.innerHTML,/1\. Szint –/);assert.doesNotMatch(app.innerHTML,/2\. Szint –/);
@@ -28,7 +28,7 @@ test('click waits for the commissioner exit animation before sending the room ac
  const document={querySelector:s=>s==='#app'?app:s==='#music'?music:fake,getElementById:()=>fake,addEventListener(){},documentElement:{}};
  const ctx={document,localStorage:storage,sessionStorage:storage,navigator:{},window:{getComputedStyle:()=>({transform:'none'})},setInterval(){},setTimeout,clearTimeout,console};
  let code=fs.readFileSync(path.join(__dirname,'../public/app.js'),'utf8');code=code.slice(0,code.lastIndexOf('setInterval(tick,120)'));
- vm.createContext(ctx);vm.runInContext(code,ctx);
+ vm.createContext(ctx);for(const file of ['quotes.js','salon.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../public',file),'utf8'),ctx);vm.runInContext(code,ctx);
  vm.runInContext("state={phase:'welcome',stage:0,players:[],selfId:'a',hostId:'a'};session={code:'1234'};var sent=[];action=async type=>{sent.push(type);return true;};",ctx);
  const pending=vm.runInContext("patronAction('next')",ctx);
  assert.equal(control.disabled,true);assert.ok(classes.has('patron-leaving'));assert.equal(ctx.sent.length,0);

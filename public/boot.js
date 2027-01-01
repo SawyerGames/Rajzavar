@@ -2,7 +2,7 @@
    never for an arbitrary HTTP 200 response (Render can return an HTML page). */
 (function(root){
  'use strict';
- const VERSION='2.5.0';
+ const VERSION='2.6.0';
  const messages={
   hu:{title:'A műterem ébredezik…',checking:'Előkészítjük a vásznakat és az ecseteket.',waking:'Hamarosan beengedünk a műterembe. Egy kis türelmet!',long:'Az első indítás akár egy percig is tarthat. Automatikusan próbálkozunk.',offline:'Nincs internetkapcsolat. Várunk az újracsatlakozásra.',updating:'A játék új verziója töltődik…',cancel:'Mégsem'},
   en:{title:'The studio is waking up…',checking:'Getting the canvases and brushes ready.',waking:'The studio doors will open shortly. Please wait!',long:'The first launch can take about a minute. We keep trying automatically.',offline:'No internet connection. Waiting to reconnect.',updating:'Loading the new version of the game…',cancel:'Cancel'}
